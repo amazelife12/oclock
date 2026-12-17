@@ -680,13 +680,14 @@ const tLabel = (h,m) => `${periodLabel(h)} ${h12(h)} 時 ${m} 分`;
 const durLabel = d => { const h=Math.floor(d/60), m=d%60; return (h?`${h} 小時`:'')+(h&&m?' ':'')+(m?`${m} 分鐘`:''); };
 function pickMin(){ const k=pick(cfg.mins); return k==='hour'?0 : k==='half'?30 : k==='five'?5*rnd(12) : rnd(60); }
 function durPool(){
-  /* 小二學的經過時間:整小時、30 分鐘,再進階才有 1 小時 30 分。還沒有 50 分鐘這類 */
-  return cfg.level===1?[60,120,180] : cfg.level===2?[30,60,120,180] : [30,60,90,120,150,180];
+  /* 小二學的經過時間只有「整小時」和「30 分鐘」。挑戰級是起點可以是半點、時間更長 */
+  return cfg.level===1?[60,120,180] : cfg.level===2?[30,60,120,180] : [30,60,120,180,240];
 }
 const ANIM=['🐘 大象','🦏 犀牛','🐱 小貓','🐸 青蛙','🐧 企鵝','🦖 小恐龍','🐼 貓熊','🦊 狐狸','🐰 兔子','🐻 小熊'];
 const FUN_V=['開始野餐','開始玩捉迷藏','開始畫畫','開始烤餅乾','開始看星星','出發去探險','開始堆積木','開始游泳'];
 const ELA=[['去爬山看日出','出發','到達山頂'],['去夏令營','出發','抵達營地'],['玩躲貓貓','開始','結束'],['看電影','開始','結束'],['烤棉花糖','開始','結束'],['坐火車旅行','出發','到站']];
 /* 小二階段:開始到結束不跨過中午 12 時。上午 7~12 時,或下午 1~9 時 */
+const startMin=()=>cfg.level===3?pick([0,30]):pickMin();
 function spanStart(dur,mf){
   for(let k=0;k<80;k++){
     const am=Math.random()<.5, hLo=am?7:13, hHi=am?11:20, hi=am?720:1260;
@@ -738,18 +739,13 @@ function makeQ(){
       clocks:[{hr,mn}], prompt:`長針指到數字 <b>${n===0?12:n}</b>,是幾分?`, ans:`${mn} 分` };
   }
   if(type==='elapsed'){
-    const [act,v1,v2]=pick(ELA), a=pick(ANIM), half=(cfg.level>=2||cfg.mins.includes('half'))&&Math.random()<.5, mn=half?30:0;
-    if(cfg.level===3){
-      const dur=pick([30,60,90,120,150,180]), st=spanStart(dur,()=>mn), sh3=Math.floor(st/60), e=st+dur;
-      return { kind:'read', fields:['h','m'], units:['小時','分鐘'], hmod:false, key:`el3${st}+${dur}`, target:{hr:0,mn:0}, exp:{h:Math.floor(dur/60),m:dur%60},
-        clocks:[{hr:sh3%12,mn:st%60,label:v1},{hr:Math.floor(e/60)%12,mn:e%60,label:v2}], prompt:`${a}${act}。從${v1}到${v2},一共過了幾小時幾分鐘?`, ans:durLabel(dur) };
-    }
+    const [act,v1,v2]=pick(ELA), a=pick(ANIM), half=cfg.level===3&&Math.random()<.5, mn=half?30:0;
     const d=1+rnd(cfg.level===1?3:4), sh=Math.floor(spanStart(d*60,()=>mn)/60);
     return { kind:'read', fields:['h'], unit:'小時', hmod:false, key:`el${sh}:${mn}+${d}`, target:{hr:0,mn:0}, exp:{h:d},
       clocks:[{hr:sh%12,mn,label:v1},{hr:(sh+d)%12,mn,label:v2}], prompt:`${a}${act}。從${v1}到${v2},一共過了幾小時?`, ans:`${d} 小時` };
   }
   if(type==='story'){
-    const a=pick(ANIM), verb=pick(FUN_V), dur=pick(durPool()), st0=spanStart(dur,pickMin), sh=Math.floor(st0/60), sm=st0%60, endT=sh*60+sm+dur, eh=Math.floor(endT/60), em=endT%60;
+    const a=pick(ANIM), verb=pick(FUN_V), dur=pick(durPool()), st0=spanStart(dur,startMin), sh=Math.floor(st0/60), sm=st0%60, endT=sh*60+sm+dur, eh=Math.floor(endT/60), em=endT%60;
     const fwd=Math.random()<.5, S={hr:sh%12,mn:sm}, E={hr:eh%12,mn:em};
     return fwd
       ? { kind:'read', fields:['h','m'], hmod:true, key:`sa${sh}:${sm}+${dur}`, target:E, exp:{h:E.hr,m:E.mn}, clocks:[{...S,label:'開始'}],
@@ -770,7 +766,7 @@ function makeQ(){
       ans:`${h} 時 ${mn} 分` };
   }
   const [who,verb]=pick(WHO_DO), dur=pick(durPool());
-  const st0=spanStart(dur,pickMin), sh=Math.floor(st0/60), sm=st0%60, endT=sh*60+sm+dur, eh=Math.floor(endT/60), em=endT%60;
+  const st0=spanStart(dur,startMin), sh=Math.floor(st0/60), sm=st0%60, endT=sh*60+sm+dur, eh=Math.floor(endT/60), em=endT%60;
   const S={hr:sh%12,mn:sm}, E={hr:eh%12,mn:em};
   if(type==='after') return { key:`a${sh}:${sm}+${dur}`, target:E, init:{...S}, ref:{...S,label:'開始'},
     prompt:`${who}從 <b>${tLabel(sh,sm)}</b> ${verb},經過 <b>${durLabel(dur)}</b> 後結束。結束時是幾時幾分?`, ans:tLabel(eh,em) };
@@ -813,8 +809,8 @@ function renderSetup(){
       <div class="field"><span class="lab">題型(可多選)</span><div class="seg"><button class="tog" data-act="alltypes" aria-pressed="${c.types.length===TYPES.length}">✓ 全選</button></div>${multi('types',TYPES,c.types)}</div>
       <div class="field"><span class="lab">時刻範圍(可多選)</span>${multi('mins',MINS,c.mins)}
         <p class="note">這裡決定題目的時刻(例如幾點幾分開始)。經過多久由下面的「難易度」決定。</p></div>
-      <div class="field"><span class="lab">難易度(經過時間)</span>${seg('level',[[1,'簡單:整小時'],[2,'普通:加 30 分鐘'],[3,'挑戰:加 1 小時 30 分']],c.level)}
-        <p class="note">小二先學整小時和 30 分鐘,所以不會出現 50 分鐘這類時間。「經過幾小時」挑戰級要寫出幾小時幾分鐘。</p></div>
+      <div class="field"><span class="lab">難易度(經過時間)</span>${seg('level',[[1,'簡單:整小時'],[2,'普通:加 30 分鐘'],[3,'挑戰:半點開始、時間更長']],c.level)}
+        <p class="note">經過的時間只有「整小時」和「30 分鐘」,不會出現 50 分鐘、1 小時 30 分這類。挑戰級的開始時間會有半點(例如 9:30),最長 4 小時。</p></div>
       <div class="field"><span class="lab">分鐘數字提示(時鐘外圈 0 到 59)</span>${seg('hint',[['off','不顯示'],['wrong','答錯後顯示'],['on','一直顯示']],c.hint)}</div>
       <div class="field"><span class="lab">音效</span>${seg('sound',[[true,'開'],[false,'關']],c.sound)}</div>
     </section>
