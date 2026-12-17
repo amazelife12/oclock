@@ -265,6 +265,10 @@ h1,h2{margin:0;line-height:1.25;text-wrap:balance}
 
 .setbar{display:flex;justify-content:center;align-items:flex-end;gap:12px;padding:6px 8px}
 .worker svg{display:block;width:58px;height:66px}
+.topr{align-items:flex-end}
+.tw svg{width:36px;height:41px}
+@media (max-width:760px){.tw{display:none}}
+.cloud{right:340px}
 .worker.r svg{transform:scaleX(-1)}
 .worker .tool{transform-origin:46px 54px;animation:hammer .8s ease-in-out infinite alternate}
 .worker.r .tool{animation-delay:.4s}
@@ -285,7 +289,7 @@ h1,h2{margin:0;line-height:1.25;text-wrap:balance}
 .hwtext{width:100%;font:inherit;font-size:14px;border:2px solid var(--line);border-radius:12px;padding:8px;background:var(--surface);color:var(--ink)}
 /* 右上角的小設定按鈕和蹲在面板上的施工人員,只在手機出現 */
 .topr{display:flex;align-items:center;gap:8px}
-.setbtn.mini{display:none;white-space:nowrap;flex:none;padding:4px 12px;font-size:15px;border-width:2px;outline-width:2px;outline-offset:3px;box-shadow:0 2px 0 #2b1d00;letter-spacing:.04em}
+.setbtn.mini{display:inline-flex;white-space:nowrap;flex:none;padding:4px 12px;font-size:15px;border-width:2px;outline-width:2px;outline-offset:3px;box-shadow:0 2px 0 #2b1d00;letter-spacing:.04em}
 .setbtn.mini[aria-expanded="true"]{box-shadow:0 2px 0 var(--ink)}
 .sheetw{display:none}
 /* 手機:設定從畫面下方升起,時鐘留在上方,一進來就看得到 */
@@ -370,10 +374,11 @@ function mouthFor(mn){
 }
 function clockSVG({hr=0,mn=0,ring=false,handles=false,id='clk',face=false,blocks=false,extend=false}){
   const C=160; let t='';
-  if(blocks){ /* 每 5 分鐘一個色塊:外圈的 12 個彩色扇形環 */
-    const R1=72,R2=124,pt=(r,d)=>{const a=d*Math.PI/180;return `${(C+r*Math.sin(a)).toFixed(2)} ${(C-r*Math.cos(a)).toFixed(2)}`};
+  if(blocks){ /* 每 5 分鐘一個色塊:從指針中心長出去的 12 個彩色扇形 */
+    const HUES=[210,240,270,300,335,5,25,70,105,140,170,45];
+    const R2=124,pt=(r,d)=>{const a=d*Math.PI/180;return `${(C+r*Math.sin(a)).toFixed(2)} ${(C-r*Math.cos(a)).toFixed(2)}`};
     for(let i=0;i<12;i++){ const a0=i*30,a1=a0+30;
-      t+=`<path class="blk" style="--h:${(i*30+200)%360}" d="M${pt(R1,a0)} L${pt(R2,a0)} A${R2} ${R2} 0 0 1 ${pt(R2,a1)} L${pt(R1,a1)} A${R1} ${R1} 0 0 0 ${pt(R1,a0)} Z"/>`; }
+      t+=`<path class="blk" style="--h:${HUES[i]}" d="M${C} ${C} L${pt(R2,a0)} A${R2} ${R2} 0 0 1 ${pt(R2,a1)} Z"/>`; }
   }
   for(let i=0;i<60;i++){
     const a=i*6*Math.PI/180, big=i%5===0, r1=big?104:112, r2=120;
@@ -474,12 +479,11 @@ function onRelease(){
 }
 function render(){
   const f=cfg;
-  app.innerHTML=`<div class="top">${CLOUD_BIG}<div><h1>動手撥撥看</h1><p>拖曳藍色的短針和紅色的長針,看看時間怎麼變。</p></div><div class="topr"><button class="setbtn mini" data-act="panel" aria-expanded="${f.panel}" aria-label="設定,${f.panel?'按一下收起':'按一下展開'}">${GEAR.replace('width="26" height="26"','width="20" height="20"')}<span>設定</span></button>${onBack?'<button class="ghost" data-act="back">← 回設定</button>':''}</div></div>
+  app.innerHTML=`<div class="top">${CLOUD_BIG}<div><h1>動手撥撥看</h1><p>拖曳藍色的短針和紅色的長針,看看時間怎麼變。</p></div><div class="topr"><span class="worker tw l">${WORKER}</span><button class="setbtn mini" data-act="panel" aria-expanded="${f.panel}" aria-label="設定,${f.panel?'按一下收起':'按一下展開'}">${GEAR.replace('width="26" height="26"','width="20" height="20"')}<span>設定</span></button><span class="worker tw r">${WORKER}</span>${onBack?'<button class="ghost" data-act="back">← 回設定</button>':''}</div></div>
   <div class="play${f.panel?'':' solo'}">
     <div class="leftcol">
       <div class="card"><button class="corner" data-act="reset" aria-label="回到 12:00">${RESET_ICON}<span>回到 12:00</span></button><div class="live" id="lcd"></div><div class="wrap" id="wrap"></div>
         <div class="bubble" id="bubble"></div><div id="tip"></div></div>
-      <div class="setbar"><span class="worker l">${WORKER}</span><button class="setbtn" data-act="panel" aria-expanded="${f.panel}" aria-label="設定,${f.panel?'按一下收起':'按一下展開'}">${GEAR}<span>設定</span></button><span class="worker r">${WORKER}</span></div>
     </div>
     ${f.panel?`<span class="worker sheetw l">${WORKER}</span><span class="worker sheetw r">${WORKER}</span>`:''}
     <section class="sec" ${f.panel?'':'hidden'}><div class="sechead"><h2>怎麼看時間</h2><button class="ghost" data-act="panel">收起 ▲</button></div>
