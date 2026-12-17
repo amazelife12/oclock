@@ -375,7 +375,7 @@ function mouthFor(mn){
 function clockSVG({hr=0,mn=0,ring=false,handles=false,id='clk',face=false,blocks=false,extend=false}){
   const C=160; let t='';
   if(blocks){ /* 每 5 分鐘一個色塊:從指針中心長出去的 12 個彩色扇形 */
-    const HUES=[210,240,270,300,335,5,25,70,105,140,170,45];
+    const HUES=[5,140,300,70,240,25,170,335,105,270,45,210]; /* 同樣 12 種顏色,錯開排列,相鄰的色塊差很多 */
     const R2=124,pt=(r,d)=>{const a=d*Math.PI/180;return `${(C+r*Math.sin(a)).toFixed(2)} ${(C-r*Math.cos(a)).toFixed(2)}`};
     for(let i=0;i<12;i++){ const a0=i*30,a1=a0+30;
       t+=`<path class="blk" style="--h:${HUES[i]}" d="M${C} ${C} L${pt(R2,a0)} A${R2} ${R2} 0 0 1 ${pt(R2,a1)} Z"/>`; }
