@@ -794,7 +794,7 @@ function renderSetup(){
       <div class="field"><span class="lab">答錯時</span>${seg('wrong',[['retry','可以再撥一次'],['next','公布答案,換下一題']],c.wrong)}</div>
     </section>
     <section class="sec"><h2>題目設定</h2>
-      <div class="field"><span class="lab">題型(可多選)</span>${multi('types',TYPES,c.types)}</div>
+      <div class="field"><span class="lab">題型(可多選)</span><div class="seg"><button class="tog" data-act="alltypes" aria-pressed="${c.types.length===TYPES.length}">✓ 全選</button></div>${multi('types',TYPES,c.types)}</div>
       <div class="field"><span class="lab">時刻範圍(可多選)</span>${multi('mins',MINS,c.mins)}
         <p class="note">「再過一段時間」和「往前推算」的經過時間,會跟著範圍變化:整點只有整小時,加上半點會有 30 分鐘、1 小時 30 分鐘。</p></div>
       <div class="field"><span class="lab">分鐘數字提示(時鐘外圈 0 到 59)</span>${seg('hint',[['off','不顯示'],['wrong','答錯後顯示'],['on','一直顯示']],c.hint)}</div>
@@ -1150,6 +1150,7 @@ app.addEventListener('click',e=>{
   if(d.mt){ if(R) mtPick(R.teams[+d.i||0],d.mt); return; }
   if(d.fld){ const t=R&&R.teams[+d.i||0]; if(t&&t.inp&&!t.locked){ t.inp.f=d.fld; drawAns(t); } return; }
   switch(d.act){
+    case 'alltypes': cfg.types=TYPES.map(t=>t[0]); renderSetup(); break;
     case 'start': startRound(); break;
     case 'save': store.set('clock-practice:preset',normalize(cfg)); renderSetup(); $('#msg').textContent='已儲存常用設定。'; break;
     case 'load': { const p=store.get('clock-practice:preset'); if(p){ cfg=normalize(p); renderSetup(); $('#msg').textContent='已載入常用設定。'; } break; }
