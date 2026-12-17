@@ -49,6 +49,12 @@ h1,h2{margin:0;text-wrap:balance;line-height:1.25}
 .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:14px}
 .sec{background:var(--surface);border:2px solid var(--line);border-radius:18px;padding:16px 18px;display:flex;flex-direction:column;gap:12px;min-width:0}
 .sec h2{font-size:20px;font-weight:900}
+.grid2>.sec{border-width:3px;padding-top:12px}
+.grid2>.sec h2{margin:-12px -18px 0;padding:8px 18px;border-radius:15px 15px 0 0;border-bottom:3px solid}
+.grid2>.sec:nth-child(1){background:color-mix(in srgb,var(--sky) 55%,var(--surface));border-color:var(--hour)}
+.grid2>.sec:nth-child(1) h2{background:var(--sky);color:var(--hour);border-color:var(--hour)}
+.grid2>.sec:nth-child(2){background:color-mix(in srgb,var(--peach) 55%,var(--surface));border-color:var(--warn)}
+.grid2>.sec:nth-child(2) h2{background:var(--peach);color:var(--warn);border-color:var(--warn)}
 .field{display:flex;flex-direction:column;gap:6px}
 .field>label,.field>.lab{font-weight:700;font-size:16px;color:var(--muted)}
 .seg{display:flex;flex-wrap:wrap;gap:8px}
@@ -419,9 +425,10 @@ function attachDrag(id,cur,step,onMove,onEnd){
     let a=Math.atan2(e.clientX-cx,-(e.clientY-cy))*180/Math.PI; if(a<0)a+=360;
     if(drag==='m'){
       const raw=a/6;
-      if(last>=45 && raw<=15) cur.hr=(cur.hr+1)%12;
-      else if(last<=15 && raw>=45) cur.hr=(cur.hr+11)%12;
-      last=raw; cur.mn=((Math.round(raw/step)*step)%60+60)%60;
+      const nm=((Math.round(raw/step)*step)%60+60)%60, dl=nm-cur.mn;
+      if(dl<-30) cur.hr=(cur.hr+1)%12;
+      else if(dl>30) cur.hr=(cur.hr+11)%12;
+      last=raw; cur.mn=nm;
     }else{
       cur.hr=(((Math.round((a-cur.mn/2)/30))%12)+12)%12;
     }
@@ -479,7 +486,7 @@ function onRelease(){
 }
 function render(){
   const f=cfg;
-  app.innerHTML=`<div class="top">${CLOUD_BIG}<div><h1>動手撥撥看</h1><p>拖曳藍色的短針和紅色的長針,看看時間怎麼變。</p></div><div class="topr"><span class="worker tw l">${WORKER}</span><button class="setbtn mini" data-act="panel" aria-expanded="${f.panel}" aria-label="設定,${f.panel?'按一下收起':'按一下展開'}">${GEAR.replace('width="26" height="26"','width="20" height="20"')}<span>設定</span></button><span class="worker tw r">${WORKER}</span>${onBack?'<button class="ghost" data-act="back">← 回設定</button>':''}</div></div>
+  app.innerHTML=`<div class="top">${CLOUD_BIG}<div><h1>動手撥撥看</h1><p>拖曳藍色的短針和紅色的長針,看看時間怎麼變。</p></div><div class="topr"><span class="worker tw l">${WORKER}</span><button class="setbtn mini" data-act="panel" aria-expanded="${f.panel}" aria-label="設定,${f.panel?'按一下收起':'按一下展開'}">${GEAR.replace('width="26" height="26"','width="20" height="20"')}<span>設定</span></button><span class="worker tw r">${WORKER}</span>${onBack?'<button class="ghost" data-act="back">← 回賽制選擇</button>':''}</div></div>
   <div class="play${f.panel?'':' solo'}">
     <div class="leftcol">
       <div class="card"><button class="corner" data-act="reset" aria-label="回到 12:00">${RESET_ICON}<span>回到 12:00</span></button><div class="live" id="lcd"></div><div class="wrap" id="wrap"></div>
@@ -632,10 +639,10 @@ function attachDrag(id,cur,step,onMove,onStart,onEnd){
     let a=Math.atan2(e.clientX-cx,-(e.clientY-cy))*180/Math.PI; if(a<0)a+=360;
     if(drag==='m'){
       const raw=a/6;
-      if(last>=45 && raw<=15) cur.hr=(cur.hr+1)%12;
-      else if(last<=15 && raw>=45) cur.hr=(cur.hr+11)%12;
-      last=raw;
-      cur.mn=((Math.round(raw/step)*step)%60+60)%60;
+      const nm=((Math.round(raw/step)*step)%60+60)%60, dl=nm-cur.mn;
+      if(dl<-30) cur.hr=(cur.hr+1)%12;
+      else if(dl>30) cur.hr=(cur.hr+11)%12;
+      last=raw; cur.mn=nm;
     }else{
       cur.hr=(((Math.round((a-cur.mn/2)/30))%12)+12)%12;
     }
@@ -711,7 +718,7 @@ function renderSetup(){
       <div class="field"><span class="lab">每題限時</span>${seg('perQ',[[0,'不限'],[15,'15 秒'],[20,'20 秒'],[30,'30 秒'],[45,'45 秒'],[60,'60 秒']],c.perQ)}</div>
       <div class="field"><span class="lab">答錯時</span>${seg('wrong',[['retry','可以再撥一次'],['next','公布答案,換下一題']],c.wrong)}</div>
     </section>
-    <section class="sec">
+    <section class="sec"><h2>題目設定</h2>
       <div class="field"><span class="lab">題型(可多選)</span>${multi('types',TYPES,c.types)}</div>
       <div class="field"><span class="lab">時刻範圍(可多選)</span>${multi('mins',MINS,c.mins)}
         <p class="note">「再過一段時間」和「往前推算」的經過時間,會跟著範圍變化:整點只有整小時,加上半點會有 30 分鐘、1 小時 30 分鐘。</p></div>
