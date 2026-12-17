@@ -195,8 +195,8 @@ body{margin:0}
 [hidden]{display:none!important}
 #playRoot{max-width:1000px;margin:0 auto;--bg:#E7F3FB;--surface:#FFFFFF;--face:#FFF9E3;--ink:#1E3A4F;--muted:#4D6A80;--line:#C5DCEB;--hour:#2C74C9;--minute:#D9423A;--sky:#D9EDFB;--gold:#E8A91B;--ok:#2E7D32;--cheek:#FF9DB5;--morning:#FFE9A8;--noon:#FFD0A0;--afternoon:#CFE6FF;--on-tip:#1E3A4F;--font:'Noto Sans TC','PingFang TC','Microsoft JhengHei',system-ui,sans-serif;--mono:'Share Tech Mono',ui-monospace,Menlo,monospace}
 body.inplay{background:#E7F3FB}
-@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) #playRoot{--bg:#0F1D29;--surface:#172B3B;--face:#223A4B;--ink:#E3F0F8;--muted:#9DB7C9;--line:#2B4558;--hour:#6AB0FF;--minute:#FF7B72;--sky:#1B3446;--gold:#F2BC3C;--ok:#7CD38A;--cheek:#E27A98;--morning:#6B5A1F;--noon:#6E4A22;--afternoon:#244B70;--on-tip:#F4F8FB}:root:not([data-theme="light"]) body.inplay{background:#0F1D29}}
-:root[data-theme="dark"] #playRoot{--bg:#0F1D29;--surface:#172B3B;--face:#223A4B;--ink:#E3F0F8;--muted:#9DB7C9;--line:#2B4558;--hour:#6AB0FF;--minute:#FF7B72;--sky:#1B3446;--gold:#F2BC3C;--ok:#7CD38A;--cheek:#E27A98;--morning:#6B5A1F;--noon:#6E4A22;--afternoon:#244B70;--on-tip:#F4F8FB}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) #playRoot{--bg:#0F1D29;--surface:#172B3B;--face:#223A4B;--ink:#E3F0F8;--muted:#9DB7C9;--line:#2B4558;--hour:#6AB0FF;--minute:#FF7B72;--sky:#1B3446;--gold:#F2BC3C;--ok:#7CD38A;--cheek:#E27A98;--morning:#6B5A1F;--noon:#6E4A22;--afternoon:#244B70;--on-tip:#F4F8FB;--blk-s:45%;--blk-l:30%}:root:not([data-theme="light"]) body.inplay{background:#0F1D29}}
+:root[data-theme="dark"] #playRoot{--blk-s:45%;--blk-l:30%;--bg:#0F1D29;--surface:#172B3B;--face:#223A4B;--ink:#E3F0F8;--muted:#9DB7C9;--line:#2B4558;--hour:#6AB0FF;--minute:#FF7B72;--sky:#1B3446;--gold:#F2BC3C;--ok:#7CD38A;--cheek:#E27A98;--morning:#6B5A1F;--noon:#6E4A22;--afternoon:#244B70;--on-tip:#F4F8FB}
 :root[data-theme="dark"] body.inplay{background:#0F1D29}
 .notein{flex:1;min-width:0;font:inherit;font-size:16px;padding:6px 10px;border-radius:10px;border:2px solid var(--line);background:var(--bg);color:var(--ink)}
 </style>
@@ -238,6 +238,9 @@ h1,h2{margin:0;line-height:1.25;text-wrap:balance}
 .rn.five{fill:var(--hour);font-size:12px;font-weight:700}
 .hh{stroke:var(--hour);stroke-width:10;stroke-linecap:round}
 .mh{stroke:var(--minute);stroke-width:6;stroke-linecap:round}
+.blk{fill:hsl(var(--h) var(--blk-s,80%) var(--blk-l,84%));opacity:.9}
+.ext{stroke:var(--ink);stroke-width:2.6;stroke-dasharray:3 6;stroke-linecap:round;opacity:.65;pointer-events:none}
+.ext.m{stroke:var(--minute);opacity:.8}
 .cap-c{fill:var(--ink)}
 .handle{fill:transparent;cursor:grab}
 .handle:hover{fill:color-mix(in srgb,var(--hour) 18%,transparent)}
@@ -338,10 +341,10 @@ const store = {
 };
 
 /* ---------- settings (kept in this browser; a link can carry them) ---------- */
-const DEFAULTS={ring:false,digital:true,text:true,face:true,tip:true,sound:true,snap:5,panel:true};
+const DEFAULTS={ring:false,blocks:false,extend:false,digital:true,text:true,face:true,tip:true,sound:true,snap:5,panel:true};
 function normalize(o){
   const f=Object.assign({},DEFAULTS,o||{});
-  for(const k of ['ring','digital','text','face','tip','sound','panel']) f[k]=!!f[k];
+  for(const k of ['ring','blocks','extend','digital','text','face','tip','sound','panel']) f[k]=!!f[k];
   f.snap=[60,30,5,1].includes(+f.snap)?+f.snap:5;
   return f;
 }
@@ -365,8 +368,13 @@ function mouthFor(mn){
   if(mn===30) return {d:'M146 172 Q160 190 174 172 Q160 178 146 172 Z',fill:'var(--minute)'};
   return {d:'M144 172 Q160 186 176 172',fill:'none'};
 }
-function clockSVG({hr=0,mn=0,ring=false,handles=false,id='clk',face=false}){
+function clockSVG({hr=0,mn=0,ring=false,handles=false,id='clk',face=false,blocks=false,extend=false}){
   const C=160; let t='';
+  if(blocks){ /* 每 5 分鐘一個色塊:外圈的 12 個彩色扇形環 */
+    const R1=72,R2=124,pt=(r,d)=>{const a=d*Math.PI/180;return `${(C+r*Math.sin(a)).toFixed(2)} ${(C-r*Math.cos(a)).toFixed(2)}`};
+    for(let i=0;i<12;i++){ const a0=i*30,a1=a0+30;
+      t+=`<path class="blk" style="--h:${(i*30+200)%360}" d="M${pt(R1,a0)} L${pt(R2,a0)} A${R2} ${R2} 0 0 1 ${pt(R2,a1)} L${pt(R1,a1)} A${R1} ${R1} 0 0 0 ${pt(R1,a0)} Z"/>`; }
+  }
   for(let i=0;i<60;i++){
     const a=i*6*Math.PI/180, big=i%5===0, r1=big?104:112, r2=120;
     t+=`<line class="tick${big?' big':''}" x1="${C+r1*Math.sin(a)}" y1="${C-r1*Math.cos(a)}" x2="${C+r2*Math.sin(a)}" y2="${C-r2*Math.cos(a)}"/>`;
@@ -385,8 +393,8 @@ function clockSVG({hr=0,mn=0,ring=false,handles=false,id='clk',face=false}){
       <g id="${id}-p" transform="translate(${3.4*Math.sin(ma)} ${-3.4*Math.cos(ma)})"><circle class="pupil" cx="136" cy="137" r="4.6"/><circle class="pupil" cx="184" cy="137" r="4.6"/></g></g>
     <path id="${id}-mouth" class="mouth" d="${m.d}" fill="${m.fill}"/></g>`:'';
   return `<svg class="clock" id="${id}" viewBox="0 0 320 320" role="img" aria-label="時鐘,${h12(hr)} 時 ${mn} 分"><circle class="face" cx="${C}" cy="${C}" r="124"/>${t}${faceSVG}
-    <g id="${id}-h" transform="rotate(${hr*30+mn*0.5} ${C} ${C})"><line class="hh" x1="${C}" y1="${C}" x2="${C}" y2="${C-62}"/>${handles?`<circle class="handle" data-hand="h" cx="${C}" cy="${C-62}" r="26"/>`:''}</g>
-    <g id="${id}-m" transform="rotate(${mn*6} ${C} ${C})"><line class="mh" x1="${C}" y1="${C}" x2="${C}" y2="${C-104}"/>${handles?`<circle class="handle" data-hand="m" cx="${C}" cy="${C-104}" r="26"/>`:''}</g>
+    <g id="${id}-h" transform="rotate(${hr*30+mn*0.5} ${C} ${C})">${extend?`<line class="ext" x1="${C}" y1="${C-62}" x2="${C}" y2="${C-122}"/>`:''}<line class="hh" x1="${C}" y1="${C}" x2="${C}" y2="${C-62}"/>${handles?`<circle class="handle" data-hand="h" cx="${C}" cy="${C-62}" r="26"/>`:''}</g>
+    <g id="${id}-m" transform="rotate(${mn*6} ${C} ${C})">${extend?`<line class="ext m" x1="${C}" y1="${C-104}" x2="${C}" y2="${C-(ring?136:122)}"/>`:''}<line class="mh" x1="${C}" y1="${C}" x2="${C}" y2="${C-104}"/>${handles?`<circle class="handle" data-hand="m" cx="${C}" cy="${C-104}" r="26"/>`:''}</g>
     <circle class="cap-c" cx="${C}" cy="${C}" r="8"/></svg>`;
 }
 function setHands(id,hr,mn){
@@ -476,6 +484,8 @@ function render(){
     ${f.panel?`<span class="worker sheetw l">${WORKER}</span><span class="worker sheetw r">${WORKER}</span>`:''}
     <section class="sec" ${f.panel?'':'hidden'}><div class="sechead"><h2>怎麼看時間</h2><button class="ghost" data-act="panel">收起 ▲</button></div>
       <div class="field"><span class="lab">分鐘數字(外圈 0 到 59)</span>${onoff('ring',f.ring)}</div>
+      <div class="field"><span class="lab">色塊(每 5 分鐘一個顏色)</span>${onoff('blocks',f.blocks)}</div>
+      <div class="field"><span class="lab">指針延伸線(延伸到外圈)</span>${onoff('extend',f.extend)}</div>
       <div class="field"><span class="lab">電子鐘</span>${onoff('digital',f.digital)}</div>
       <div class="field"><span class="lab">文字讀法(幾時幾分)</span>${onoff('text',f.text)}</div>
       <div class="field"><span class="lab">小鐘的臉</span>${onoff('face',f.face)}</div>
@@ -487,7 +497,7 @@ function render(){
       <p class="note">長針走一圈是 60 分鐘,短針就走一大格,是 1 小時。</p>
     </section>
   </div>`;
-  $('#wrap').innerHTML=clockSVG({hr:F.hr,mn:F.mn,ring:f.ring,handles:true,id:'fc',face:f.face});
+  $('#wrap').innerHTML=clockSVG({hr:F.hr,mn:F.mn,ring:f.ring,handles:true,id:'fc',face:f.face,blocks:f.blocks,extend:f.extend});
   attachDrag('fc',F,f.snap,sync,onRelease); sync();
 }
 function makeLink(){
