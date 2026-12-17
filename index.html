@@ -577,11 +577,12 @@ const MODE_NOTE={
   relay:'每組輪流派人上場,一位做完指定題數就換下一位,最快全部做完的組獲勝。'};
 const fillNames=(a,p)=>Array.from({length:6},(_,i)=>String((a&&a[i])||p+(i+1)).slice(0,8));
 const DEFAULTS={ mode:'practice', k:2, legs:3, perLeg:2, names:[], pnames:[], format:'count', count:10, seconds:90, perQ:0, wrong:'retry',
-  types:['set','digital','after','before'], mins:['hour','half'], hint:'wrong', sound:true, note:'' };
+  types:['set','digital','after','before'], mins:['hour','half'], level:2, hint:'wrong', sound:true, note:'' };
 function normalize(c){
   const o=Object.assign(JSON.parse(JSON.stringify(DEFAULTS)),c||{});
   o.types=o.types.filter(x=>TYPES.some(t=>t[0]===x)); if(!o.types.length) o.types=['set'];
   o.mins=o.mins.filter(x=>MINS.some(t=>t[0]===x)); if(!o.mins.length) o.mins=['hour'];
+  o.level=[1,2,3].includes(+o.level)?+o.level:2;
   o.note=String(o.note||'').slice(0,40);
   o.mode=MODES.some(m=>m[0]===o.mode)?o.mode:'practice';
   const cl=(v,a,b)=>Math.max(a,Math.min(b,Math.round(+v)||a));
@@ -593,7 +594,7 @@ function normalize(c){
 let cfg = normalize(store.get('clock-practice:last'));
 let R = null;
 /* 作業連結:老師把設定編進網址,家長打開就套用 */
-const HW_KEYS=['format','count','seconds','perQ','wrong','types','mins','hint','note'];
+const HW_KEYS=['format','count','seconds','perQ','wrong','types','mins','hint','note','level'];
 let playBoot=null, hwMode=false, fromHW=!/[?&]menu=1/.test(location.search);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 { const HW=new URLSearchParams(location.search).get('hw');
@@ -679,11 +680,8 @@ const tLabel = (h,m) => `${periodLabel(h)} ${h12(h)} 時 ${m} 分`;
 const durLabel = d => { const h=Math.floor(d/60), m=d%60; return (h?`${h} 小時`:'')+(h&&m?' ':'')+(m?`${m} 分鐘`:''); };
 function pickMin(){ const k=pick(cfg.mins); return k==='hour'?0 : k==='half'?30 : k==='five'?5*rnd(12) : rnd(60); }
 function durPool(){
-  const d=[60,120,180];
-  if(cfg.mins.includes('half')) d.push(30,90,150);
-  if(cfg.mins.includes('five')) d.push(10,20,40,50,15,45);
-  if(cfg.mins.includes('any')) d.push(5,35,55,25);
-  return d;
+  /* 小二學的經過時間:整小時、30 分鐘,再進階才有 1 小時 30 分。還沒有 50 分鐘這類 */
+  return cfg.level===1?[60,120,180] : cfg.level===2?[30,60,120,180] : [30,60,90,120,150,180];
 }
 const ANIM=['🐘 大象','🦏 犀牛','🐱 小貓','🐸 青蛙','🐧 企鵝','🦖 小恐龍','🐼 貓熊','🦊 狐狸','🐰 兔子','🐻 小熊'];
 const FUN_V=['開始野餐','開始玩捉迷藏','開始畫畫','開始烤餅乾','開始看星星','出發去探險','開始堆積木','開始游泳'];
@@ -740,7 +738,13 @@ function makeQ(){
       clocks:[{hr,mn}], prompt:`長針指到數字 <b>${n===0?12:n}</b>,是幾分?`, ans:`${mn} 分` };
   }
   if(type==='elapsed'){
-    const [act,v1,v2]=pick(ELA), a=pick(ANIM), half=cfg.mins.includes('half')&&Math.random()<.5, mn=half?30:0, d=1+rnd(5), sh=Math.floor(spanStart(d*60,()=>mn)/60);
+    const [act,v1,v2]=pick(ELA), a=pick(ANIM), half=(cfg.level>=2||cfg.mins.includes('half'))&&Math.random()<.5, mn=half?30:0;
+    if(cfg.level===3){
+      const dur=pick([30,60,90,120,150,180]), st=spanStart(dur,()=>mn), sh3=Math.floor(st/60), e=st+dur;
+      return { kind:'read', fields:['h','m'], units:['小時','分鐘'], hmod:false, key:`el3${st}+${dur}`, target:{hr:0,mn:0}, exp:{h:Math.floor(dur/60),m:dur%60},
+        clocks:[{hr:sh3%12,mn:st%60,label:v1},{hr:Math.floor(e/60)%12,mn:e%60,label:v2}], prompt:`${a}${act}。從${v1}到${v2},一共過了幾小時幾分鐘?`, ans:durLabel(dur) };
+    }
+    const d=1+rnd(cfg.level===1?3:4), sh=Math.floor(spanStart(d*60,()=>mn)/60);
     return { kind:'read', fields:['h'], unit:'小時', hmod:false, key:`el${sh}:${mn}+${d}`, target:{hr:0,mn:0}, exp:{h:d},
       clocks:[{hr:sh%12,mn,label:v1},{hr:(sh+d)%12,mn,label:v2}], prompt:`${a}${act}。從${v1}到${v2},一共過了幾小時?`, ans:`${d} 小時` };
   }
@@ -808,7 +812,9 @@ function renderSetup(){
     <section class="sec"><h2>題目設定</h2>
       <div class="field"><span class="lab">題型(可多選)</span><div class="seg"><button class="tog" data-act="alltypes" aria-pressed="${c.types.length===TYPES.length}">✓ 全選</button></div>${multi('types',TYPES,c.types)}</div>
       <div class="field"><span class="lab">時刻範圍(可多選)</span>${multi('mins',MINS,c.mins)}
-        <p class="note">「再過一段時間」和「往前推算」的經過時間,會跟著範圍變化:整點只有整小時,加上半點會有 30 分鐘、1 小時 30 分鐘。</p></div>
+        <p class="note">這裡決定題目的時刻(例如幾點幾分開始)。經過多久由下面的「難易度」決定。</p></div>
+      <div class="field"><span class="lab">難易度(經過時間)</span>${seg('level',[[1,'簡單:整小時'],[2,'普通:加 30 分鐘'],[3,'挑戰:加 1 小時 30 分']],c.level)}
+        <p class="note">小二先學整小時和 30 分鐘,所以不會出現 50 分鐘這類時間。「經過幾小時」挑戰級要寫出幾小時幾分鐘。</p></div>
       <div class="field"><span class="lab">分鐘數字提示(時鐘外圈 0 到 59)</span>${seg('hint',[['off','不顯示'],['wrong','答錯後顯示'],['on','一直顯示']],c.hint)}</div>
       <div class="field"><span class="lab">音效</span>${seg('sound',[[true,'開'],[false,'關']],c.sound)}</div>
     </section>
@@ -845,6 +851,7 @@ function renderHW(){
       <li><b>題數</b>${c.format==='count'?`${c.count} 題`:`限時 ${fmtSec(c.seconds)}`}</li>
       <li><b>題型</b>${nameOf(TYPES,c.types)}</li>
       <li><b>時刻範圍</b>${nameOf(MINS,c.mins)}</li>
+      <li><b>難易度</b>${['','簡單','普通','挑戰'][c.level]}</li>
       <li><b>每題限時</b>${c.perQ?c.perQ+' 秒':'不限'}</li>
     </ul>
     <button class="primary" data-act="start">開始練習</button>
@@ -871,7 +878,7 @@ function deckQ(i){
   return R.deck[i];
 }
 /* 設定的簽名:個人賽只拿「同樣設定」的成績互相比較 */
-const sigOf=()=>JSON.stringify([isCount()?totalQ():cfg.seconds,isCount(),cfg.perQ,cfg.wrong,[...cfg.types].sort(),[...cfg.mins].sort()]);
+const sigOf=()=>JSON.stringify([isCount()?totalQ():cfg.seconds,isCount(),cfg.perQ,cfg.wrong,[...cfg.types].sort(),[...cfg.mins].sort(),cfg.level]);
 const descOf=()=>`${isCount()?totalQ()+' 題':fmtSec(cfg.seconds)}・${nameOf(MINS,cfg.mins)}・${cfg.types.length} 種題型`;
 const zoneHTML=t=>`<section class="team" id="team-${t.id}">
     <div class="thead${cfg.mode==='practice'?'':' mt'}"><span class="tn" id="tn-${t.id}"></span><span class="tp" id="tp-${t.id}"></span></div>
@@ -956,6 +963,7 @@ function drawMain(t){
 function ansHTML(t){
   const q=t.q, i=t.inp, f=(k)=>`<button class="fld${i.f===k?' on':''}" data-fld="${k}" data-i="${t.id}" aria-label="${k==='h'?'時':'分'}">${i[k]||'&nbsp;'}</button>`;
   if(q.fields&&q.fields.length===1) return `${f(q.fields[0])}<span class="sep">${q.unit}</span>`;
+  if(q.units) return `${f('h')}<span class="sep">${q.units[0]}</span>${f('m')}<span class="sep">${q.units[1]}</span>`;
   return q.dig ? `${f('h')}<span class="sep">:</span>${f('m')}` : `${f('h')}<span class="sep">時</span>${f('m')}<span class="sep">分</span>`;
 }
 function drawAns(t){ const a=$('#ans-'+t.id); if(a) a.innerHTML=ansHTML(t); }
