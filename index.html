@@ -566,7 +566,7 @@ const store = {
 
 /* ---------- teacher settings ---------- */
 const TYPES=[['set','撥出指定時刻','例:撥出 9 時 3 分'],['digital','數字鐘撥成時鐘','例:數字鐘 9:03'],['after','再過一段時間','撥出結束時間'],['before','往前推算','撥出開始時間'],['read','看時鐘寫出幾時幾分','例:時鐘 9:03 → 寫 9 時 3 分'],['readd','看時鐘寫出電子鐘','例:時鐘 9:03 → 寫 9:03'],
-  ['pick','找出對的時鐘','3 個鐘選 1 個,依文字或數字鐘'],['early','誰比較早、誰比較晚','比較兩個時鐘的先後'],['match','連連看','4 個時刻配 4 個時鐘'],['step','分針再走幾小格','例:再走 5 小格是幾時幾分'],['minnum','長針指到數字幾','例:長針指到 7 是幾分'],['elapsed','經過幾小時','看開始、結束的兩個鐘'],['story','故事題(寫答案)','看圖算出開始或結束時間']];
+  ['pick','找出對的時鐘','3 個鐘選 1 個,依文字或數字鐘'],['match','連連看','4 個時刻配 4 個時鐘'],['step','分針再走幾小格','例:再走 5 小格是幾時幾分'],['minnum','長針指到數字幾','例:長針指到 7 是幾分'],['elapsed','經過幾小時','看開始、結束的兩個鐘'],['story','故事題(寫答案)','看圖算出開始或結束時間']];
 const MINS=[['hour','整點'],['half','半點'],['five','每 5 分鐘'],['any','每 1 分鐘']];
 const MODES=[['play','動手撥撥看'],['practice','個人練習'],['indiv','個人賽'],['team','分組賽'],['relay','接力賽']];
 const MODE_NOTE={
@@ -713,15 +713,6 @@ function makeQ(){
     return { kind:'choice', key:`pk${tk(T)}${dig}`, target:{hr:0,mn:0}, grid:opts.length,
       prompt: dig ? `${a}看著數字鐘 <span class="lcd big">${h}:${pad(T.mn)}</span>,哪一個時鐘是一樣的時間?` : `${a}說:「現在是 <b>${h} 時 ${T.mn} 分</b>」,哪一個時鐘是對的?`,
       opts:opts.map((o,i)=>({html:smallClk(o.T,'o'+i),ok:o.ok})), ans:`${h} 時 ${T.mn} 分` };
-  }
-  if(type==='early'){
-    let A,B; do{ A={hr:1+rnd(11),mn:pickMin()}; B={hr:1+rnd(11),mn:pickMin()}; }while(A.hr*60+A.mn===B.hr*60+B.mn);
-    const early=Math.random()<.5, aE=A.hr*60+A.mn<B.hr*60+B.mn, a=pick(ANIM), b=pick(ANIM.filter(x=>x!==a));
-    const okA = early?aE:!aE;
-    return { kind:'choice', key:`er${tk(A)}${tk(B)}${early}`, target:{hr:0,mn:0}, grid:2,
-      prompt:`${a}和${b}都是下午出門玩。誰 <b>${early?'比較早':'比較晚'}</b> 出門?`,
-      opts:[{html:`<span class="who">${a}</span>${smallClk(A,'oa')}`,ok:okA},{html:`<span class="who">${b}</span>${smallClk(B,'ob')}`,ok:!okA}],
-      ans:`${okA?a:b}` };
   }
   if(type==='match'){
     const hs=shuf([...Array(12).keys()]).slice(0,4), P=hs.map(hr=>({hr,mn:pickMin()}));
