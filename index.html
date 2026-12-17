@@ -123,11 +123,14 @@ table.rank tr.me td{background:color-mix(in srgb,var(--gold) 22%,transparent)}
 body{-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
 .zones,.pbar,.thead,.prompt{user-select:none;-webkit-user-select:none}
 /* 新題型:選擇、連連看、多個時鐘 */
-.refc.big{width:34%;max-width:170px}
+.refc.big{width:46%;max-width:240px}
+.zones.multi .refc.big{width:44%}
+.tbody .refc:not(.big){width:40%;max-width:190px}
+.zones.multi .refc:not(.big){width:34%}
 .opts{display:grid;gap:10px;width:100%;grid-template-columns:repeat(3,1fr)}
 .opts.n2{grid-template-columns:repeat(2,1fr)}
 .opt{font:inherit;font-weight:900;color:var(--ink);background:var(--surface);border:3px solid var(--line);border-radius:16px;padding:8px;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-width:0}
-.opt .clock{width:100%;max-width:150px}
+.opt .clock{width:100%;max-width:210px}
 .opt .who{font-size:clamp(15px,4.4cqw,20px)}
 .opt:active{background:var(--sky)}
 .opt.sel{border-color:var(--hour);background:var(--sky);box-shadow:0 0 0 3px color-mix(in srgb,var(--hour) 25%,transparent)}
@@ -137,7 +140,7 @@ body{-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
 .mt{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%}
 .mtc{display:flex;flex-direction:column;gap:8px;justify-content:space-around}
 .mtl{font-size:clamp(17px,5cqw,24px);flex:1;min-height:56px}
-.mtr .clock{max-width:130px}
+.mtr .clock{max-width:160px}
 /* 看時鐘寫答案 */
 .tbody .readc .clock{max-width:min(100%,38dvh)}
 .ans{display:flex;align-items:center;justify-content:center;gap:8px;font-weight:900;font-size:clamp(18px,6cqw,26px)}
@@ -153,7 +156,7 @@ body{-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
 .refc{display:flex;flex-direction:column;align-items:center;width:26%;max-width:130px}
 .refc .cap{font-size:14px;font-weight:700;color:var(--muted)}
 .arrow{font-size:28px;font-weight:900;color:var(--minute)}
-.tbody .prompt{margin:0;width:100%;text-align:center;font-size:clamp(22px,4.6vw,32px);font-weight:900;line-height:1.5;text-wrap:balance;background:var(--sky);border:3px solid var(--gold);border-radius:18px;padding:10px 14px}
+.tbody .prompt{margin:0;width:100%;text-align:left;font-size:clamp(22px,4.6vw,32px);font-weight:900;line-height:1.5;text-wrap:balance;background:var(--sky);border:3px solid var(--gold);border-radius:18px;padding:10px 14px}
 .tbody .prompt b{color:var(--hour)}
 .tbody .primary{width:100%;max-width:360px;position:sticky;bottom:10px;z-index:3;box-shadow:0 4px 14px rgba(0,0,0,.25)}
 /* 手機:壓縮上方區域,讓時鐘和確定鈕一眼看得到 */
@@ -169,10 +172,10 @@ body{-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
   .mainc .clock{max-width:min(100%,42dvh)}
   .tbody .readc .clock{max-width:min(100%,27dvh)}
   .kp{gap:5px}.kp button{min-height:38px}
-  .refc .clock{max-width:96px}
+  .refc .clock{max-width:130px}
 }
 .clock{width:100%;max-width:460px;height:auto;touch-action:none;user-select:none;-webkit-user-select:none}
-.refc .clock{max-width:130px}
+.refc .clock{max-width:240px}
 .face{fill:var(--surface);stroke:var(--muted);stroke-width:4}
 .tick{stroke:var(--muted);stroke-width:1.6} .tick.big{stroke:var(--ink);stroke-width:3}
 .num-t{fill:var(--ink);font-size:25px;font-weight:700;text-anchor:middle;dominant-baseline:central;font-family:var(--font)}
@@ -685,6 +688,15 @@ function durPool(){
 const ANIM=['🐘 大象','🦏 犀牛','🐱 小貓','🐸 青蛙','🐧 企鵝','🦖 小恐龍','🐼 貓熊','🦊 狐狸','🐰 兔子','🐻 小熊'];
 const FUN_V=['開始野餐','開始玩捉迷藏','開始畫畫','開始烤餅乾','開始看星星','出發去探險','開始堆積木','開始游泳'];
 const ELA=[['去爬山看日出','出發','到達山頂'],['去夏令營','出發','抵達營地'],['玩躲貓貓','開始','結束'],['看電影','開始','結束'],['烤棉花糖','開始','結束'],['坐火車旅行','出發','到站']];
+/* 小二階段:開始到結束不跨過中午 12 時。上午 7~12 時,或下午 1~9 時 */
+function spanStart(dur,mf){
+  for(let k=0;k<80;k++){
+    const am=Math.random()<.5, hLo=am?7:13, hHi=am?11:20, hi=am?720:1260;
+    const st=(hLo+rnd(hHi-hLo+1))*60+mf();
+    if(st+dur<=hi) return st;
+  }
+  return 7*60;
+}
 const shuf=a=>a.map(x=>[Math.random(),x]).sort((p,q)=>p[0]-q[0]).map(x=>x[1]);
 const tk=T=>T.hr+':'+T.mn;
 const smallClk=(T,id)=>clockSVG({hr:T.hr,mn:T.mn,id,blind:true});
@@ -728,12 +740,12 @@ function makeQ(){
       clocks:[{hr,mn}], prompt:`長針指到數字 <b>${n===0?12:n}</b>,是幾分?`, ans:`${mn} 分` };
   }
   if(type==='elapsed'){
-    const [act,v1,v2]=pick(ELA), a=pick(ANIM), half=cfg.mins.includes('half')&&Math.random()<.5, mn=half?30:0, d=1+rnd(5), sh=7+rnd(5);
+    const [act,v1,v2]=pick(ELA), a=pick(ANIM), half=cfg.mins.includes('half')&&Math.random()<.5, mn=half?30:0, d=1+rnd(5), sh=Math.floor(spanStart(d*60,()=>mn)/60);
     return { kind:'read', fields:['h'], unit:'小時', hmod:false, key:`el${sh}:${mn}+${d}`, target:{hr:0,mn:0}, exp:{h:d},
       clocks:[{hr:sh%12,mn,label:v1},{hr:(sh+d)%12,mn,label:v2}], prompt:`${a}${act}。從${v1}到${v2},一共過了幾小時?`, ans:`${d} 小時` };
   }
   if(type==='story'){
-    const a=pick(ANIM), verb=pick(FUN_V), dur=pick(durPool()), sh=7+rnd(10), sm=pickMin(), endT=sh*60+sm+dur, eh=Math.floor(endT/60), em=endT%60;
+    const a=pick(ANIM), verb=pick(FUN_V), dur=pick(durPool()), st0=spanStart(dur,pickMin), sh=Math.floor(st0/60), sm=st0%60, endT=sh*60+sm+dur, eh=Math.floor(endT/60), em=endT%60;
     const fwd=Math.random()<.5, S={hr:sh%12,mn:sm}, E={hr:eh%12,mn:em};
     return fwd
       ? { kind:'read', fields:['h','m'], hmod:true, key:`sa${sh}:${sm}+${dur}`, target:E, exp:{h:E.hr,m:E.mn}, clocks:[{...S,label:'開始'}],
@@ -754,7 +766,7 @@ function makeQ(){
       ans:`${h} 時 ${mn} 分` };
   }
   const [who,verb]=pick(WHO_DO), dur=pick(durPool());
-  const sh=7+rnd(10), sm=pickMin(), endT=sh*60+sm+dur, eh=Math.floor(endT/60), em=endT%60;
+  const st0=spanStart(dur,pickMin), sh=Math.floor(st0/60), sm=st0%60, endT=sh*60+sm+dur, eh=Math.floor(endT/60), em=endT%60;
   const S={hr:sh%12,mn:sm}, E={hr:eh%12,mn:em};
   if(type==='after') return { key:`a${sh}:${sm}+${dur}`, target:E, init:{...S}, ref:{...S,label:'開始'},
     prompt:`${who}從 <b>${tLabel(sh,sm)}</b> ${verb},經過 <b>${durLabel(dur)}</b> 後結束。結束時是幾時幾分?`, ans:tLabel(eh,em) };
