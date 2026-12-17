@@ -54,6 +54,9 @@ h1,h2{margin:0;text-wrap:balance;line-height:1.25}
 .grid2>.sec:nth-child(1){background:color-mix(in srgb,var(--sky) 55%,var(--surface));border-color:var(--hour)}
 .grid2>.sec:nth-child(1) h2{background:var(--sky);color:var(--hour);border-color:var(--hour)}
 .grid2>.sec:nth-child(2){background:color-mix(in srgb,var(--peach) 55%,var(--surface));border-color:var(--warn)}
+.tgrp{border:2px dashed var(--warn);border-radius:14px;padding:8px 10px;display:flex;flex-direction:column;gap:8px;background:color-mix(in srgb,var(--surface) 70%,transparent)}
+.tgh{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.tgh b{font-size:17px}
 .grid2>.sec:nth-child(2) h2{background:var(--peach);color:var(--warn);border-color:var(--warn)}
 .field{display:flex;flex-direction:column;gap:6px}
 .field>label,.field>.lab{font-weight:700;font-size:16px;color:var(--muted)}
@@ -567,6 +570,7 @@ const store = {
 /* ---------- teacher settings ---------- */
 const TYPES=[['set','撥出指定時刻','例:撥出 9 時 3 分'],['digital','數字鐘撥成時鐘','例:數字鐘 9:03'],['after','再過一段時間','撥出結束時間'],['before','往前推算','撥出開始時間'],['read','看時鐘寫出幾時幾分','例:時鐘 9:03 → 寫 9 時 3 分'],['readd','看時鐘寫出電子鐘','例:時鐘 9:03 → 寫 9:03'],
   ['pick','找出對的時鐘','3 個鐘選 1 個,依文字或數字鐘'],['match','連連看','4 個時刻配 4 個時鐘'],['step','分針再走幾小格','例:再走 5 小格是幾時幾分'],['minnum','長針指到數字幾','例:長針指到 7 是幾分'],['elapsed','經過幾小時','看開始、結束的兩個鐘'],['story','故事題(寫答案)','看圖算出開始或結束時間']];
+const TGROUPS=[['g1','8-1 幾時幾分',['set','digital','read','readd','pick','match','step','minnum']],['g2','8-2 點數經過的時間',['after','before','elapsed','story']]];
 const MINS=[['hour','整點'],['half','半點'],['five','每 5 分鐘'],['any','每 1 分鐘']];
 const MODES=[['play','動手撥撥看'],['practice','個人練習'],['indiv','個人賽'],['team','分組賽'],['relay','接力賽']];
 const MODE_NOTE={
@@ -797,10 +801,11 @@ function renderSetup(){
       <div class="field"><span class="lab">答錯時</span>${seg('wrong',[['retry','可以再撥一次'],['next','公布答案,換下一題']],c.wrong)}</div>
     </section>
     <section class="sec"><h2>題目設定</h2>
-      <div class="field"><span class="lab">題型(可多選)</span><div class="seg"><button class="tog" data-act="alltypes" aria-pressed="${c.types.length===TYPES.length}">✓ 全選</button></div>${multi('types',TYPES,c.types)}</div>
+      <div class="field"><span class="lab">題型(可多選)</span><div class="seg"><button class="tog" data-act="alltypes" aria-pressed="${c.types.length===TYPES.length}">✓ 全部題型</button></div>
+        ${TGROUPS.map(([g,name,ids])=>{ const opts=ids.map(id=>TYPES.find(t=>t[0]===id)); return `<div class="tgrp"><div class="tgh"><b>${name}</b><button class="tog" data-act="grptypes" data-g="${g}" aria-pressed="${ids.every(id=>c.types.includes(id))}">✓ 全選</button></div>${multi('types',opts,c.types)}</div>`; }).join('')}</div>
       <div class="field"><span class="lab">時刻範圍(可多選)</span>${multi('mins',MINS,c.mins)}
         <p class="note">這裡決定題目的時刻(例如幾點幾分開始)。經過多久由下面的「難易度」決定。</p></div>
-      <div class="field"><span class="lab">難易度(經過時間)</span>${seg('level',[[1,'簡單:整小時'],[2,'普通:加 30 分鐘'],[3,'挑戰:半點開始、時間更長']],c.level)}
+      <div class="field"><span class="lab">難易度(8-2 點數經過的時間)</span>${seg('level',[[1,'簡單:整小時'],[2,'普通:加 30 分鐘'],[3,'挑戰:半點開始、時間更長']],c.level)}
         <p class="note">經過的時間只有「整小時」和「30 分鐘」,不會出現 50 分鐘、1 小時 30 分這類。挑戰級的開始時間會有半點(例如 9:30),最長 4 小時。</p></div>
       <div class="field"><span class="lab">分鐘數字提示(時鐘外圈 0 到 59)</span>${seg('hint',[['off','不顯示'],['wrong','答錯後顯示'],['on','一直顯示']],c.hint)}</div>
       <div class="field"><span class="lab">音效</span>${seg('sound',[[true,'開'],[false,'關']],c.sound)}</div>
@@ -1157,6 +1162,9 @@ app.addEventListener('click',e=>{
   if(d.mt){ if(R) mtPick(R.teams[+d.i||0],d.mt); return; }
   if(d.fld){ const t=R&&R.teams[+d.i||0]; if(t&&t.inp&&!t.locked){ t.inp.f=d.fld; drawAns(t); } return; }
   switch(d.act){
+    case 'grptypes': { const ids=TGROUPS.find(x=>x[0]===d.g)[2]; const all=ids.every(id=>cfg.types.includes(id));
+      if(all){ const rest=cfg.types.filter(t=>!ids.includes(t)); if(rest.length) cfg.types=rest; } else ids.forEach(id=>{ if(!cfg.types.includes(id)) cfg.types.push(id); });
+      renderSetup(); break; }
     case 'alltypes': cfg.types=TYPES.map(t=>t[0]); renderSetup(); break;
     case 'start': startRound(); break;
     case 'save': store.set('clock-practice:preset',normalize(cfg)); renderSetup(); $('#msg').textContent='已儲存常用設定。'; break;
