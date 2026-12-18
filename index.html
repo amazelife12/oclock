@@ -569,7 +569,7 @@ const store = {
 
 /* ---------- teacher settings ---------- */
 const TYPES=[['set','撥出指定時刻','例:撥出 9 時 3 分'],['digital','數字鐘撥成時鐘','例:數字鐘 9:03'],['after','再過一段時間','撥出結束時間'],['before','往前推算','撥出開始時間'],['read','看時鐘寫出幾時幾分','例:時鐘 9:03 → 寫 9 時 3 分'],['readd','看時鐘寫出電子鐘','例:時鐘 9:03 → 寫 9:03'],
-  ['pick','找出對的時鐘','3 個鐘選 1 個,依文字或數字鐘'],['match','連連看','4 個時刻配 4 個時鐘'],['step','分針再走幾小格','例:再走 5 小格是幾時幾分'],['minnum','長針指到數字幾','例:長針指到 7 是幾分'],['elapsed','經過幾小時','看開始、結束的兩個鐘'],['story','故事題(寫答案)','看圖算出開始或結束時間']];
+  ['pick','找出對的時鐘','3 個鐘選 1 個,依文字或數字鐘'],['match','連連看','3 個時刻配 3 個時鐘'],['step','分針再走幾小格','例:再走 5 小格是幾時幾分'],['minnum','長針指到數字幾','例:長針指到 7 是幾分'],['elapsed','經過幾小時','看開始、結束的兩個鐘'],['story','故事題(寫答案)','看圖算出開始或結束時間']];
 const TGROUPS=[['g1','8-1 幾時幾分',['set','digital','read','readd','pick','match','step','minnum']],['g2','8-2 點數經過的時間',['after','before','elapsed','story']]];
 const MINS=[['hour','整點'],['half','半點'],['five','每 5 分鐘'],['any','每 1 分鐘']];
 const MODES=[['play','動手撥撥看'],['practice','個人練習'],['indiv','個人賽'],['team','分組賽'],['relay','接力賽']];
@@ -658,7 +658,15 @@ function setHands(id,hr,mn){
 /* drag hands of the svg with this id; cur={hr,mn} is updated in place. Each svg has its own pointer capture, so several teams can drag at once. */
 function attachDrag(id,cur,step,onMove,onStart,onEnd){
   const svg=$('#'+id); if(!svg) return; let drag=null, last=0;
-  svg.onpointerdown=e=>{ if(e.pointerType==='mouse'&&e.button!==0) return; const h=e.target.closest('[data-hand]'); if(!h) return; drag=h.dataset.hand; last=cur.mn; svg.setPointerCapture(e.pointerId); e.preventDefault(); if(onStart) onStart(e); };
+  svg.onpointerdown=e=>{ if(e.pointerType==='mouse'&&e.button!==0) return; if(!svg.querySelector('[data-hand]')) return;
+    /* 點鐘面任何位置,都抓離手指最近的那支針(短針、長針都好抓) */
+    const r0=svg.getBoundingClientRect(), k=320/r0.width, dx=(e.clientX-r0.left)*k-160, dy=(e.clientY-r0.top)*k-160, rad=Math.hypot(dx,dy);
+    let pa=Math.atan2(dx,-dy)*180/Math.PI; if(pa<0)pa+=360;
+    const dif=(x,y)=>{ const d=Math.abs(x-y)%360; return d>180?360-d:d; };
+    const ha=cur.hr*30+cur.mn/2, ma=cur.mn*6;
+    if(dif(ha,ma)<14) drag=rad<72?'h':'m';
+    else drag = dif(pa,ha)+(rad>95?35:0) < dif(pa,ma)+(rad<30?35:0) ? 'h' : 'm';
+    last=cur.mn; svg.setPointerCapture(e.pointerId); e.preventDefault(); if(onStart) onStart(e); };
   svg.onpointermove=e=>{
     if(!drag) return;
     const r=svg.getBoundingClientRect(), cx=r.left+r.width/2, cy=r.top+r.height/2;
@@ -719,8 +727,8 @@ function makeQ(){
       opts:opts.map((o,i)=>({html:smallClk(o.T,'o'+i),ok:o.ok})), ans:`${h} 時 ${T.mn} 分` };
   }
   if(type==='match'){
-    const hs=shuf([...Array(12).keys()]).slice(0,4), P=hs.map(hr=>({hr,mn:pickMin()}));
-    return { kind:'match', key:'mt'+P.map(tk).join(','), target:{hr:0,mn:0}, pairs:P, L:shuf([0,1,2,3]), Rr:shuf([0,1,2,3]),
+    const hs=shuf([...Array(12).keys()]).slice(0,3), P=hs.map(hr=>({hr,mn:pickMin()}));
+    return { kind:'match', key:'mt'+P.map(tk).join(','), target:{hr:0,mn:0}, pairs:P, L:shuf([0,1,2]), Rr:shuf([0,1,2]),
       prompt:'連連看:把<b>時刻</b>和<b>對的時鐘</b>配成一對', ans:P.map(p=>`${h12(p.hr)}時${p.mn}分`).join('、') };
   }
   if(type==='step'){
