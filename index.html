@@ -38,6 +38,8 @@ h1,h2{margin:0;text-wrap:balance;line-height:1.25}
 .primary:disabled{opacity:.45;cursor:default}
 .ghost{background:var(--surface);border:2px solid var(--line);border-radius:14px;padding:10px 18px;font-weight:700}
 .tog{background:var(--bg);border:2px solid var(--line);border-radius:999px;padding:6px 16px;font-size:16px;font-weight:700}
+.numf{display:flex;align-items:center;gap:8px;font-weight:700;font-size:18px}
+.numf .num{flex:none;width:96px;text-align:center;font-size:22px;font-weight:900}
 .stp{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
 .stp b{min-width:74px;text-align:center;font-size:20px}
 .tog[aria-pressed="true"]{background:var(--sky);border-color:var(--hour);color:var(--hour)}
@@ -836,20 +838,21 @@ function renderSetup(){
 let batchNo=0;
 const stepper=(key,v,unit,steps)=>`<div class="stp">${steps.filter(x=>x<0).map(x=>`<button class="tog" data-step="${key}" data-d="${x}">${x}</button>`).join('')}<b>${v} ${unit}</b>${steps.filter(x=>x>0).map(x=>`<button class="tog" data-step="${key}" data-d="${x}">＋${x}</button>`).join('')}</div>`;
 const STEP_LIM={legs:[2,10],cls:[1,60]};
+const numIn=(key,v,unit)=>`<label class="numf"><input class="notein num" type="number" inputmode="numeric" min="${STEP_LIM[key][0]}" max="${STEP_LIM[key][1]}" data-num="${key}" value="${v}"> ${unit}<span class="note">(${STEP_LIM[key][0]}~${STEP_LIM[key][1]})</span></label>`;
 const batchCount=()=>Math.ceil(cfg.cls/cfg.k);
 function modeExtra(c){
   if(c.mode==='practice'||c.mode==='play') return '';
   const names=zoneNames(), n=c.k;
   const inputs=`<div class="names">${Array.from({length:n},(_,i)=>`<input class="notein namei" data-nm="${i}" maxlength="8" aria-label="第 ${i+1} ${c.mode==='indiv'?'位':'組'}名稱" value="${esc(names[i])}">`).join('')}</div>`;
-  if(c.mode==='indiv') return `<div class="field"><span class="lab">全班人數</span>${stepper('cls',c.cls,'人',[-5,-1,1,5])}</div>
+  if(c.mode==='indiv') return `<div class="field"><span class="lab">全班人數</span>${numIn('cls',c.cls,'人')}</div>
     <div class="field"><span class="lab">每次上場人數(同時比)</span>${seg('k',[1,2,3,4,5,6].map(v=>[v,v+' 位']),c.k)}
-      <p class="note">全班 ${c.cls} 人,每次 ${c.k} 人上場,共 <b>${Math.ceil(c.cls/c.k)}</b> 批。比完一批按「下一批」,每批都是新的題目(設定相同)。</p></div>
+      <p class="note">全班 ${c.cls} 人,每次 ${c.k} 人上場,共 <b id="nbatch">${Math.ceil(c.cls/c.k)}</b> 批。比完一批按「下一批」,每批都是新的題目(設定相同)。</p></div>
     <div class="field"><span class="lab">第 1 批的選手名字(可以直接改)</span>${inputs}<p class="note">之後的選手會自動編號:選手${c.k+1}、選手${c.k+2}…</p></div>
     <div class="field"><button class="ghost" data-act="recs">看歷次成績比較</button></div>`;
   return `<div class="field"><span class="lab">組數</span>${seg('k',[2,3,4,5,6].map(v=>[v,v+' 組']),c.k)}</div>
     <div class="field"><span class="lab">組名(可以直接改)</span>${inputs}</div>
     <div class="field"><span class="lab">題目</span>${seg('deck',[['same','各組同一套題'],['diff','各組隨機不同題']],c.deck)}<p class="note">${c.deck==='diff'?'每組題目不一樣,但題型、難易度和題數都相同,比較公平,也不會偷看隔壁。':'所有組拿到完全一樣的題目。'}</p></div>
-    ${c.mode==='relay'?`<div class="field"><span class="lab">每組人數(接力棒數)</span>${stepper('legs',c.legs,'位',[-1,1])}</div>
+    ${c.mode==='relay'?`<div class="field"><span class="lab">每組人數(接力棒數)</span>${numIn('legs',c.legs,'位')}</div>
     <div class="field"><span class="lab">每人做幾題</span>${seg('perLeg',[1,2,3,4,5].map(v=>[v,v+' 題']),c.perLeg)}</div>`:''}`;
 }
 const nameOf=(list,keys)=>keys.map(k=>list.find(x=>x[0]===k)[1]).join('、');
@@ -1231,10 +1234,17 @@ document.addEventListener('keydown',e=>{
   else if(two&&(e.key==='Tab'||e.key===':'||e.key==='ArrowRight')){ t.inp.f='m'; drawAns(t); e.preventDefault(); }
   else if(two&&e.key==='ArrowLeft'){ t.inp.f='h'; drawAns(t); e.preventDefault(); }
 });
+app.addEventListener('change',e=>{
+  const nk=e.target.dataset&&e.target.dataset.num; if(!nk) return;
+  const [lo,hi]=STEP_LIM[nk], v=parseInt(e.target.value,10);
+  cfg[nk]=Math.max(lo,Math.min(hi,isNaN(v)?cfg[nk]:v)); renderSetup();
+});
 /* 防誤觸:不出現右鍵選單、不選取文字、不拖曳(輸入框除外) */
 document.addEventListener('contextmenu',e=>{ if(e.target.closest&&e.target.closest('input,textarea')) return; e.preventDefault(); });
 document.addEventListener('dragstart',e=>e.preventDefault());
 app.addEventListener('input',e=>{
+  const nk=e.target.dataset&&e.target.dataset.num;
+  if(nk){ const [lo,hi]=STEP_LIM[nk], v=parseInt(e.target.value,10); if(v>=lo&&v<=hi){ cfg[nk]=v; const nb=$('#nbatch'); if(nb) nb.textContent=Math.ceil(cfg.cls/cfg.k); } return; }
   const i=e.target.dataset&&e.target.dataset.nm; if(i===undefined) return;
   zoneNames()[+i]=e.target.value.slice(0,8);
 });
