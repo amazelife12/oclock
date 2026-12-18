@@ -38,6 +38,8 @@ h1,h2{margin:0;text-wrap:balance;line-height:1.25}
 .primary:disabled{opacity:.45;cursor:default}
 .ghost{background:var(--surface);border:2px solid var(--line);border-radius:14px;padding:10px 18px;font-weight:700}
 .tog{background:var(--bg);border:2px solid var(--line);border-radius:999px;padding:6px 16px;font-size:16px;font-weight:700}
+.stp{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.stp b{min-width:74px;text-align:center;font-size:20px}
 .tog[aria-pressed="true"]{background:var(--sky);border-color:var(--hour);color:var(--hour)}
 
 /* setup */
@@ -580,7 +582,7 @@ const MODE_NOTE={
   team:'每組一個區塊,各組同時撥同一套題目。答對 10 分,第二次才答對 5 分,同分比誰先做完。',
   relay:'每組輪流派人上場,一位做完指定題數就換下一位,最快全部做完的組獲勝。'};
 const fillNames=(a,p)=>Array.from({length:6},(_,i)=>String((a&&a[i])||p+(i+1)).slice(0,8));
-const DEFAULTS={ mode:'practice', k:2, legs:3, perLeg:2, names:[], pnames:[], format:'count', count:10, seconds:90, perQ:0, wrong:'retry',
+const DEFAULTS={ mode:'practice', k:2, cls:24, deck:'same', legs:3, perLeg:2, names:[], pnames:[], format:'count', count:10, seconds:90, perQ:0, wrong:'retry',
   types:['set','digital','after','before'], mins:['hour','half'], level:2, hint:'wrong', sound:true, note:'' };
 function normalize(c){
   const o=Object.assign(JSON.parse(JSON.stringify(DEFAULTS)),c||{});
@@ -590,7 +592,7 @@ function normalize(c){
   o.note=String(o.note||'').slice(0,40);
   o.mode=MODES.some(m=>m[0]===o.mode)?o.mode:'practice';
   const cl=(v,a,b)=>Math.max(a,Math.min(b,Math.round(+v)||a));
-  o.k=cl(o.k,o.mode==='indiv'?1:2,6); o.legs=cl(o.legs,2,5); o.perLeg=cl(o.perLeg,1,5);
+  o.k=cl(o.k,o.mode==='indiv'?1:2,6); o.legs=cl(o.legs,2,10); o.cls=cl(o.cls,1,60); o.deck=o.deck==='diff'?'diff':'same'; o.perLeg=cl(o.perLeg,1,5);
   o.names=Array.from({length:6},(_,i)=>String((o.names&&o.names[i])||`第${i+1}組`).slice(0,8));
   o.pnames=fillNames(o.pnames,'選手');
   return o;
@@ -717,8 +719,8 @@ function distract(T,n){
   shuf(c).forEach(x=>{ if(!seen.has(tk(x))){ seen.add(tk(x)); out.push(x); } });
   return out.slice(0,n);
 }
-function makeQ(){
-  const type=pick(cfg.types);
+function makeQ(force){
+  const type=force||pick(cfg.types);
   if(type==='pick'){
     const T={hr:rnd(12),mn:pickMin()}, a=pick(ANIM), h=h12(T.hr), dig=Math.random()<.4;
     const opts=shuf([{T,ok:true},...distract(T,2).map(x=>({T:x,ok:false}))]);
@@ -782,6 +784,7 @@ const seg=(key,opts,cur)=>`<div class="seg">${opts.map(([v,l])=>`<button class="
 const multi=(key,opts,cur)=>`<div class="seg">${opts.map(o=>`<button class="tog" data-tog="${key}" data-val="${o[0]}" aria-pressed="${cur.includes(o[0])}" ${o[2]?`title="${o[2]}"`:''}>${o[1]}</button>`).join('')}</div>`;
 
 function renderSetup(){
+  batchNo=0;
   const c=cfg;
   if(c.mode==='play'){
     app.innerHTML=`
@@ -830,16 +833,23 @@ function renderSetup(){
   <div id="hwOut" style="margin-top:12px"></div>`;
   const nt=$('#note'); if(nt) nt.addEventListener('input',e=>{ cfg.note=e.target.value.slice(0,40); });
 }
+let batchNo=0;
+const stepper=(key,v,unit,steps)=>`<div class="stp">${steps.filter(x=>x<0).map(x=>`<button class="tog" data-step="${key}" data-d="${x}">${x}</button>`).join('')}<b>${v} ${unit}</b>${steps.filter(x=>x>0).map(x=>`<button class="tog" data-step="${key}" data-d="${x}">＋${x}</button>`).join('')}</div>`;
+const STEP_LIM={legs:[2,10],cls:[1,60]};
+const batchCount=()=>Math.ceil(cfg.cls/cfg.k);
 function modeExtra(c){
   if(c.mode==='practice'||c.mode==='play') return '';
   const names=zoneNames(), n=c.k;
   const inputs=`<div class="names">${Array.from({length:n},(_,i)=>`<input class="notein namei" data-nm="${i}" maxlength="8" aria-label="第 ${i+1} ${c.mode==='indiv'?'位':'組'}名稱" value="${esc(names[i])}">`).join('')}</div>`;
-  if(c.mode==='indiv') return `<div class="field"><span class="lab">選手人數(同時比)</span>${seg('k',[1,2,3,4,5,6].map(v=>[v,v+' 位']),c.k)}</div>
-    <div class="field"><span class="lab">選手名字(可以直接改)</span>${inputs}</div>
+  if(c.mode==='indiv') return `<div class="field"><span class="lab">全班人數</span>${stepper('cls',c.cls,'人',[-5,-1,1,5])}</div>
+    <div class="field"><span class="lab">每次上場人數(同時比)</span>${seg('k',[1,2,3,4,5,6].map(v=>[v,v+' 位']),c.k)}
+      <p class="note">全班 ${c.cls} 人,每次 ${c.k} 人上場,共 <b>${Math.ceil(c.cls/c.k)}</b> 批。比完一批按「下一批」,每批都是新的題目(設定相同)。</p></div>
+    <div class="field"><span class="lab">第 1 批的選手名字(可以直接改)</span>${inputs}<p class="note">之後的選手會自動編號:選手${c.k+1}、選手${c.k+2}…</p></div>
     <div class="field"><button class="ghost" data-act="recs">看歷次成績比較</button></div>`;
   return `<div class="field"><span class="lab">組數</span>${seg('k',[2,3,4,5,6].map(v=>[v,v+' 組']),c.k)}</div>
     <div class="field"><span class="lab">組名(可以直接改)</span>${inputs}</div>
-    ${c.mode==='relay'?`<div class="field"><span class="lab">每組人數(接力棒數)</span>${seg('legs',[2,3,4,5].map(v=>[v,v+' 位']),c.legs)}</div>
+    <div class="field"><span class="lab">題目</span>${seg('deck',[['same','各組同一套題'],['diff','各組隨機不同題']],c.deck)}<p class="note">${c.deck==='diff'?'每組題目不一樣,但題型、難易度和題數都相同,比較公平,也不會偷看隔壁。':'所有組拿到完全一樣的題目。'}</p></div>
+    ${c.mode==='relay'?`<div class="field"><span class="lab">每組人數(接力棒數)</span>${stepper('legs',c.legs,'位',[-1,1])}</div>
     <div class="field"><span class="lab">每人做幾題</span>${seg('perLeg',[1,2,3,4,5].map(v=>[v,v+' 題']),c.perLeg)}</div>`:''}`;
 }
 const nameOf=(list,keys)=>keys.map(k=>list.find(x=>x[0]===k)[1]).join('、');
@@ -869,7 +879,17 @@ const fmtSec = s => s%60===0 ? `${s/60} 分鐘` : `${s} 秒`;
 const fmt = ms => { const s=Math.floor(ms/1000); return `${Math.floor(s/60)}:${pad(s%60)}`; };
 const fmtP = ms => { const s=Math.floor(ms/100)/10; return `${Math.floor(s/60)}:${String(Math.floor(s%60)).padStart(2,'0')}.${Math.floor((s*10)%10)}`; };
 /* 同一場比賽每個區塊拿到同一套題目 */
-function deckQ(i){
+function deckQ(i,t){
+  if(cfg.deck==='diff'&&(cfg.mode==='team'||cfg.mode==='relay')&&t){
+    const dk=R.decks[t.id];
+    while(dk.length<=i){
+      if(R.typeSeq.length<=dk.length) R.typeSeq.push(pick(cfg.types));
+      const prev=dk[dk.length-1]; let q,k=0;
+      do{ q=makeQ(R.typeSeq[dk.length]); }while(prev&&prev.key===q.key&&++k<20);
+      dk.push(q);
+    }
+    return dk[i];
+  }
   while(R.deck.length<=i){
     const prev=R.deck[R.deck.length-1]; let q,k=0;
     do{ q=makeQ(); }while(prev&&prev.key===q.key&&++k<20);
@@ -889,11 +909,13 @@ const zoneHTML=t=>`<section class="team" id="team-${t.id}">
 function startRound(){
   cfg=normalize(cfg); store.set('clock-practice:last',cfg);
   if(cfg.mode==='play'){ openPlay({cfg:null,fromLink:false}); return; }
-  const prac=cfg.mode==='practice', k=prac?1:cfg.k;
-  const teams=Array.from({length:k},(_,i)=>({id:i,name:prac?'':zoneNames()[i],pts:0,right:0,wrong:0,qi:0,done:false,finishMs:null,locked:false,q:null,cur:null,ring:false,qEnd:0,missed:false,marks:[],misses:[],leg:0,hoFor:-1}));
-  R={ teams, deck:[], startAt:0, running:false, over:false, timer:0, sig:sigOf(), elapsed:0 };
+  const prac=cfg.mode==='practice', indiv=cfg.mode==='indiv', base=batchNo*cfg.k;
+  const k=prac?1:indiv?Math.max(1,Math.min(cfg.k,cfg.cls-base)):cfg.k;
+  const pname=i=>batchNo===0?zoneNames()[i]:'選手'+(base+i+1);
+  const teams=Array.from({length:k},(_,i)=>({id:i,name:prac?'':indiv?pname(i):zoneNames()[i],pts:0,right:0,wrong:0,qi:0,done:false,finishMs:null,locked:false,q:null,cur:null,ring:false,qEnd:0,missed:false,marks:[],misses:[],leg:0,hoFor:-1}));
+  R={ teams, deck:[], decks:teams.map(()=>[]), typeSeq:[], startAt:0, running:false, over:false, timer:0, sig:sigOf(), elapsed:0 };
   const kind=prac?(isCount()?`做完 ${cfg.count} 題`:`限時 ${fmtSec(cfg.seconds)}`)
-    :`${modeName()}・${isCount()?`每組 ${totalQ()} 題`:`限時 ${fmtSec(cfg.seconds)}`}`;
+    :`${modeName()}${indiv&&batchCount()>1?`(第 ${batchNo+1}/${batchCount()} 批)`:''}・${isCount()?`每組 ${totalQ()} 題`:`限時 ${fmtSec(cfg.seconds)}`}`;
   app.innerHTML=`
   <div class="pbar${prac?'':' wide'}"><span class="kind">${kind}</span><span class="grow"></span>
     <div class="timer" id="timer">0:00</div><button class="ghost" data-act="end" id="endbtn">${prac?'結束練習':'結束比賽'}</button></div>
@@ -920,7 +942,7 @@ function nextQuestion(t){
     t.leg=t.qi/cfg.perLeg; t.locked=true; t.qEnd=0; handoffView(t); header(t); return;
   }
   t.leg=isRelay()?Math.floor(t.qi/cfg.perLeg):0;
-  t.q=deckQ(t.qi); t.cur={...t.q.init}; t.locked=false; t.missed=false; t.ring=cfg.hint==='on';
+  t.q=deckQ(t.qi,t); t.cur={...t.q.init}; t.locked=false; t.missed=false; t.ring=cfg.hint==='on';
   t.qEnd=cfg.perQ?Date.now()+cfg.perQ*1000:0;
   const q=t.q;
   if(q.kind==='choice'){
@@ -1142,7 +1164,9 @@ function renderMatch(){
   rows.forEach((t,i)=>{ if(i===0||cmp(rows[i-1],t)!==0) rank=i+1; t.rank=rank; });
   const top=rows.filter(t=>t.rank===1&&(t.pts>0||t.done)).map(t=>esc(t.name));
   const who=cfg.mode==='indiv'?'選手':'組';
-  const banner=top.length?`第一名:${top.join('、')}!`:'這一場沒有人得分,再試一次吧。';
+  const batchTxt=cfg.mode==='indiv'&&batchCount()>1?`(第 ${batchNo+1} / ${batchCount()} 批)`:'';
+  const banner=batchTxt+(top.length?`第一名:${top.join('、')}!`:'這一場沒有人得分,再試一次吧。');
+  const more=cfg.mode==='indiv'&&batchNo+1<batchCount();
   const rule=isRelay()?'依完成時間排名,同時間比得分。':isCount()?'依得分排名,同分比誰先做完。':'時間到,依得分排名。';
   app.innerHTML=`<div class="card" style="max-width:900px"><h2>${modeName()}結果</h2>
     <p class="banner">${banner}</p>
@@ -1153,7 +1177,8 @@ function renderMatch(){
     <div class="actions" style="justify-content:center">
       ${fromHW?'':'<a class="ghost" href="../">所有遊戲</a>'}
       <button class="ghost" data-act="adjust">調整設定</button>
-      <button class="primary" data-act="start" style="margin-left:0">再比一場</button>
+      ${more?`<button class="ghost" data-act="start">重比這一批</button><button class="primary" data-act="nextbatch" style="margin-left:0">下一批(第 ${batchNo+2} / ${batchCount()} 批)</button>`
+        :`<button class="primary" data-act="start" style="margin-left:0">${cfg.mode==='indiv'&&batchCount()>1?'重比這一批':'再比一場'}</button>`}
     </div></div>`;
 }
 
@@ -1164,6 +1189,7 @@ app.addEventListener('click',e=>{
   if(d.set){ const v=d.val; cfg[d.set]= v==='true'?true: v==='false'?false : (isNaN(+v)?v:+v);
     if(d.set==='mode'||d.set==='k') cfg.k=Math.max(cfg.mode==='indiv'?1:2,Math.min(6,+cfg.k||1));
     renderSetup(); return; }
+  if(d.step){ const [lo,hi]=STEP_LIM[d.step]; cfg[d.step]=Math.max(lo,Math.min(hi,(+cfg[d.step]||lo)+(+d.d))); renderSetup(); return; }
   if(d.tog){ const a=cfg[d.tog], i=a.indexOf(d.val); if(i>=0){ if(a.length>1) a.splice(i,1); } else a.push(d.val); renderSetup(); return; }
   if(d.key!==undefined){ if(R) keyIn(R.teams[+d.i||0],d.key); return; }
   if(d.opt!==undefined){ if(R) pickOpt(R.teams[+d.i||0],+d.opt); return; }
@@ -1175,6 +1201,7 @@ app.addEventListener('click',e=>{
       renderSetup(); break; }
     case 'alltypes': cfg.types=TYPES.map(t=>t[0]); renderSetup(); break;
     case 'start': startRound(); break;
+    case 'nextbatch': batchNo++; startRound(); break;
     case 'save': store.set('clock-practice:preset',normalize(cfg)); renderSetup(); $('#msg').textContent='已儲存常用設定。'; break;
     case 'load': { const p=store.get('clock-practice:preset'); if(p){ cfg=normalize(p); renderSetup(); $('#msg').textContent='已載入常用設定。'; } break; }
     case 'submit': if(R) submit(R.teams[+d.i||0]); break;
