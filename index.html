@@ -594,7 +594,7 @@ function normalize(c){
   o.note=String(o.note||'').slice(0,40);
   o.mode=MODES.some(m=>m[0]===o.mode)?o.mode:'practice';
   const cl=(v,a,b)=>Math.max(a,Math.min(b,Math.round(+v)||a));
-  o.k=cl(o.k,o.mode==='indiv'?1:2,6); o.legs=cl(o.legs,2,10); o.cls=cl(o.cls,1,60); o.deck=o.deck==='diff'?'diff':'same'; o.perLeg=cl(o.perLeg,1,5);
+  o.k=cl(o.k,o.mode==='indiv'?1:2,6); o.legs=cl(o.legs,2,30); o.cls=cl(o.cls,1,60); o.deck=o.deck==='diff'?'diff':'same'; o.perLeg=cl(o.perLeg,1,5);
   o.names=Array.from({length:6},(_,i)=>String((o.names&&o.names[i])||`第${i+1}組`).slice(0,8));
   o.pnames=fillNames(o.pnames,'選手');
   return o;
@@ -837,7 +837,7 @@ function renderSetup(){
 }
 let batchNo=0;
 const stepper=(key,v,unit,steps)=>`<div class="stp">${steps.filter(x=>x<0).map(x=>`<button class="tog" data-step="${key}" data-d="${x}">${x}</button>`).join('')}<b>${v} ${unit}</b>${steps.filter(x=>x>0).map(x=>`<button class="tog" data-step="${key}" data-d="${x}">＋${x}</button>`).join('')}</div>`;
-const STEP_LIM={legs:[2,10],cls:[1,60]};
+const STEP_LIM={legs:[2,30],cls:[1,60]};
 const numIn=(key,v,unit)=>`<label class="numf"><input class="notein num" type="number" inputmode="numeric" min="${STEP_LIM[key][0]}" max="${STEP_LIM[key][1]}" data-num="${key}" value="${v}"> ${unit}<span class="note">(${STEP_LIM[key][0]}~${STEP_LIM[key][1]})</span></label>`;
 const batchCount=()=>Math.ceil(cfg.cls/cfg.k);
 function modeExtra(c){
