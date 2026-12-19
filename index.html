@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>時鐘小旅行</title>
+<script src="../tracker.js"></script>
 <meta name="claude:search" content="給國小二年級學生的個人時鐘練習遊戲。直接拖曳時針和分針撥出指定時刻,也有數字鐘、再過一段時間、往前推算等題型,老師可先設定題型、時刻範圍、題數或限時與提示。練習後顯示星星和需要再練習的題目。幾時幾分與經過的時間。">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&display=swap">
@@ -1139,6 +1140,7 @@ function endRound(){
   if(!R||R.over) return; R.over=true; R.running=false; clearInterval(R.timer);
   R.elapsed=Math.min(Date.now()-R.startAt, isCount()?1e12:cfg.seconds*1000);
   if(cfg.mode==='indiv') recAdd();
+  if(cfg.mode==='practice'&&window.Tracker){const t=R.teams[0];Tracker.report({game:'時鐘小旅行',setting:descOf(),right:t.right,total:t.right+t.wrong,pts:t.pts,seconds:Math.round((t.done?t.finishMs:R.elapsed)/1000)})}
   sfx.go(); cfg.mode==='practice'?renderResults():renderMatch();
 }
 function renderResults(){
