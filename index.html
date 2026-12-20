@@ -1140,7 +1140,7 @@ function endRound(){
   if(!R||R.over) return; R.over=true; R.running=false; clearInterval(R.timer);
   R.elapsed=Math.min(Date.now()-R.startAt, isCount()?1e12:cfg.seconds*1000);
   if(cfg.mode==='indiv') recAdd();
-  if(cfg.mode==='practice'&&window.Tracker){const t=R.teams[0];Tracker.report({game:'時鐘小旅行',setting:descOf(),right:t.right,total:t.right+t.wrong,pts:t.pts,seconds:Math.round((t.done?t.finishMs:R.elapsed)/1000)})}
+  if(cfg.mode==='practice'&&window.Tracker){const t=R.teams[0];Tracker.report({game:'時鐘小旅行',setting:descOf(),right:t.right,total:t.right+t.wrong,pts:t.pts,seconds:Math.round((t.done?t.finishMs:R.elapsed)/1000),misses:t.misses.map(m=>m.text)})}
   sfx.go(); cfg.mode==='practice'?renderResults():renderMatch();
 }
 function renderResults(){
