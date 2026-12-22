@@ -574,8 +574,8 @@ const store = {
 
 /* ---------- teacher settings ---------- */
 const TYPES=[['set','撥出指定時刻','例:撥出 9 時 3 分'],['digital','數字鐘撥成時鐘','例:數字鐘 9:03'],['after','再過一段時間','撥出結束時間'],['before','往前推算','撥出開始時間'],['read','看時鐘寫出幾時幾分','例:時鐘 9:03 → 寫 9 時 3 分'],['readd','看時鐘寫出電子鐘','例:時鐘 9:03 → 寫 9:03'],
-  ['pick','找出對的時鐘','3 個鐘選 1 個,依文字或數字鐘'],['match','連連看','3 個時刻配 3 個時鐘'],['step','分針再走幾小格','例:再走 5 小格是幾時幾分'],['minnum','長針指到數字幾','例:長針指到 7 是幾分'],['elapsed','經過幾小時','看開始、結束的兩個鐘'],['story','故事題(寫答案)','看圖算出開始或結束時間']];
-const TGROUPS=[['g1','8-1 幾時幾分',['set','digital','read','readd','pick','match','step','minnum']],['g2','8-2 點數經過的時間',['after','before','elapsed','story']]];
+  ['pick','找出對的時鐘','3 個鐘選 1 個,依文字或數字鐘'],['match','連連看','3 個時刻配 3 個時鐘'],['step','分針再走幾小格','例:再走 5 小格是幾時幾分'],['minnum','長針指到數字幾','例:長針指到 7 是幾分'],['elapsed','經過幾小時','看開始、結束的兩個鐘'],['story','故事題(寫答案)','看圖算出開始或結束時間'],['near','接近整點的時刻','例:7:55、8:05,小心時針']];
+const TGROUPS=[['g1','8-1 幾時幾分',['set','digital','read','readd','pick','match','step','minnum','near']],['g2','8-2 點數經過的時間',['after','before','elapsed','story']]];
 const MINS=[['hour','整點'],['half','半點'],['five','每 5 分鐘'],['any','每 1 分鐘']];
 const MODES=[['play','動手撥撥看'],['practice','個人練習'],['indiv','個人賽'],['team','分組賽'],['relay','接力賽']];
 const MODE_NOTE={
@@ -760,6 +760,20 @@ function makeQ(force){
           prompt:`${a}從 <b>${tLabel(sh,sm)}</b> ${verb},經過 <b>${durLabel(dur)}</b> 後結束。結束時是幾時幾分?`, ans:tLabel(eh,em) }
       : { kind:'read', fields:['h','m'], hmod:true, key:`sb${eh}:${em}-${dur}`, target:S, exp:{h:S.hr,m:S.mn}, clocks:[{...E,label:'結束'}],
           prompt:`${a}${verb},經過 <b>${durLabel(dur)}</b> 後,在 <b>${tLabel(eh,em)}</b> 結束。是從幾時幾分開始的?`, ans:tLabel(sh,sm) };
+  }
+  if(type==='near'){
+    /* 最容易錯:分針快到 12(50~59 分)時,時針很接近下一個數字,容易把 7:55 看成 8:55 */
+    const mn=Math.random()<.8?50+rnd(10):1+rnd(9), hr=rnd(12), h=h12(hr), late=mn>=50, nx=h12((hr+1)%12);
+    const tip=late?`分針快回到 12 了(${mn} 分),時針還沒走到 ${nx},所以是 ${h} 時 ${mn} 分。`:`分針剛過 12(${mn} 分),時針剛走過 ${h},所以是 ${h} 時 ${mn} 分。`;
+    const nudge=late?'想一想:時針有走到下一個數字了嗎?':'想一想:時針是剛走過數字嗎?';
+    const sub=pick(['read','pick','set']), T={hr,mn}, ans=`${h} 時 ${mn} 分`;
+    if(sub==='read') return { kind:'read', key:`nr${hr}:${mn}`, target:T, init:T, ref:null, tip, nudge, prompt:'看看時鐘,現在是<b>幾時幾分</b>?', ans };
+    if(sub==='set') return { key:`ns${hr}:${mn}`, target:T, init:{hr:(hr+6)%12,mn:0}, ref:null, tip, nudge, prompt:`請撥出 <b>${h} 時 ${mn} 分</b>`, ans };
+    const trap={hr:late?(hr+1)%12:(hr+11)%12,mn}, a=pick(ANIM);
+    const other=distract(T,3).find(x=>tk(x)!==tk(trap));
+    const opts=shuf([{T,ok:true},{T:trap,ok:false},{T:other,ok:false}]);
+    return { kind:'choice', key:`np${hr}:${mn}`, target:{hr:0,mn:0}, grid:3, tip, nudge, prompt:`${a}說:「現在是 <b>${ans}</b>」,哪一個時鐘是對的?`,
+      opts:opts.map((o,i)=>({html:smallClk(o.T,'o'+i),ok:o.ok})), ans };
   }
   if(type==='read'||type==='readd'){
     const hr=rnd(12), mn=pickMin(), h=h12(hr), dig=type==='readd';
@@ -1030,12 +1044,12 @@ function submit(t){
   t.wrong++; markMiss(t); header(t); sfx.bad();
   if(cfg.wrong==='next'){
     t.marks[t.qi]='miss'; t.locked=true; t.cur={...tg}; t.ring=true; drawMain(t);
-    flash(t,'bad','✗',`正確:${t.q.ans}`,1500);
-    setTimeout(()=>{ t.qi++; nextQuestion(t); },1500);
+    flash(t,'bad','✗',`正確:${t.q.ans}${t.q.tip?'。'+t.q.tip:''}`,t.q.tip?3200:1500);
+    setTimeout(()=>{ t.qi++; nextQuestion(t); },t.q.tip?3200:1500);
   }else{
     if(cfg.hint==='wrong'){ t.ring=true; drawMain(t); }
     if(rd){ t.inp={h:'',m:'',f:flds[0]}; drawAns(t); }
-    flash(t,'bad','✗','再試試看',700);
+    flash(t,'bad','✗',t.q.nudge||'再試試看',t.q.nudge?1800:700);
   }
 }
 function win(t){
@@ -1052,9 +1066,9 @@ function pickOpt(t,i){
   if(o.ok){ btn.classList.add('good'); win(t); return; }
   t.wrong++; markMiss(t); header(t); sfx.bad(); btn.classList.add('bad'); btn.disabled=true;
   if(cfg.wrong==='next'){
-    t.marks[t.qi]='miss'; t.locked=true; reveal(t); flash(t,'bad','✗','正確的在這裡',1500);
-    setTimeout(()=>{ t.qi++; nextQuestion(t); },1500);
-  }else flash(t,'bad','✗','再試試看',700);
+    t.marks[t.qi]='miss'; t.locked=true; reveal(t); flash(t,'bad','✗',t.q.tip||'正確的在這裡',t.q.tip?3200:1500);
+    setTimeout(()=>{ t.qi++; nextQuestion(t); },t.q.tip?3200:1500);
+  }else flash(t,'bad','✗',t.q.nudge||'再試試看',t.q.nudge?1800:700);
 }
 function mtPick(t,v){
   if(!R||!R.running||R.over||t.locked||t.done||!t.q||t.q.kind!=='match') return;
