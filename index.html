@@ -592,7 +592,7 @@ function normalize(c){
   o.types=o.types.filter(x=>TYPES.some(t=>t[0]===x)); if(!o.types.length) o.types=['set'];
   o.mins=o.mins.filter(x=>MINS.some(t=>t[0]===x)); if(!o.mins.length) o.mins=['hour'];
   o.level=[1,2,3].includes(+o.level)?+o.level:2;
-  o.note=String(o.note||'').slice(0,40);
+  o.note=String(o.note||'').slice(0,40); o.myname=String(o.myname||'').slice(0,8);
   o.mode=MODES.some(m=>m[0]===o.mode)?o.mode:'practice';
   const cl=(v,a,b)=>Math.max(a,Math.min(b,Math.round(+v)||a));
   o.k=cl(o.k,o.mode==='indiv'?1:2,6); o.legs=cl(o.legs,2,30); o.cls=cl(o.cls,1,60); o.deck=o.deck==='diff'?'diff':'same'; o.perLeg=cl(o.perLeg,1,5);
@@ -856,7 +856,8 @@ const STEP_LIM={legs:[2,30],cls:[1,60]};
 const numIn=(key,v,unit)=>`<label class="numf"><input class="notein num" type="number" inputmode="numeric" min="${STEP_LIM[key][0]}" max="${STEP_LIM[key][1]}" data-num="${key}" value="${v}"> ${unit}<span class="note">(${STEP_LIM[key][0]}~${STEP_LIM[key][1]})</span></label>`;
 const batchCount=()=>Math.ceil(cfg.cls/cfg.k);
 function modeExtra(c){
-  if(c.mode==='practice'||c.mode==='play') return '';
+  if(c.mode==='practice') return `<div class="field"><span class="lab">名字(可以不填)</span><input class="notein" id="myname" data-me="1" maxlength="8" placeholder="寫上你的名字" value="${esc(c.myname)}"></div>`;
+  if(c.mode==='play') return '';
   const names=zoneNames(), n=c.k;
   const inputs=`<div class="names">${Array.from({length:n},(_,i)=>`<input class="notein namei" data-nm="${i}" maxlength="8" aria-label="第 ${i+1} ${c.mode==='indiv'?'位':'組'}名稱" value="${esc(names[i])}">`).join('')}</div>`;
   if(c.mode==='indiv') return `<div class="field"><span class="lab">全班人數</span>${numIn('cls',c.cls,'人')}</div>
@@ -882,6 +883,7 @@ function renderHW(){
       <li><b>難易度</b>${['','簡單','普通','挑戰'][c.level]}</li>
       <li><b>每題限時</b>${c.perQ?c.perQ+' 秒':'不限'}</li>
     </ul>
+    <div class="field" style="margin-top:10px"><span class="lab">你的名字(可以不填)</span><input class="notein" id="myname" data-me="1" maxlength="8" placeholder="寫上你的名字" value="${esc(c.myname)}"></div>
     <button class="primary" data-act="start">開始練習</button>
     <button class="ghost" data-act="adjust">自己調整設定</button></div>`;
 }
@@ -1022,7 +1024,7 @@ function header(t){
   const n=isCount()?totalQ():0;
   const prog=n?`第 ${Math.min(t.qi+1,n)} / ${n} 題`:`第 ${t.qi+1} 題`;
   const tn=$('#tn-'+t.id), tp=$('#tp-'+t.id); if(!tn) return;
-  if(cfg.mode==='practice'){ tn.textContent=prog; tp.textContent=`答對 ${t.right} 題`; dots(); }
+  if(cfg.mode==='practice'){ tn.textContent=(cfg.myname?cfg.myname+'・':'')+prog; tp.textContent=`答對 ${t.right} 題`; dots(); }
   else{ tn.textContent=t.name; tp.textContent=(isRelay()?`第 ${t.leg+1} / ${cfg.legs} 位・`:'')+`${prog}・${t.pts} 分`; }
 }
 function flash(t,kind,mark,sub,ms){
@@ -1162,7 +1164,7 @@ function renderResults(){
   const stars= t.right===0?0 : acc>=.9?3 : acc>=.7?2 : 1;
   const ms=t.done?t.finishMs:R.elapsed;
   const msg=stars===3?'太厲害了,你是時鐘小達人!':stars===2?'很棒!再練一次就能拿 3 顆星。':stars===1?'不錯喔,看看下面的題目再練習一次。':'沒關係,多練習幾次就會了。';
-  app.innerHTML=`<div class="card"><h2>練習完成</h2>
+  app.innerHTML=`<div class="card"><h2>${cfg.myname?esc(cfg.myname)+' 的':''}練習完成</h2>
     <div class="bigstars" aria-label="${stars} 顆星">${'★'.repeat(stars)}<span class="off">${'★'.repeat(3-stars)}</span></div>
     <div class="big">${t.right} <small>${isCount()?`/ ${cfg.count} 題答對`:'題答對'}</small></div>
     <div class="stats"><span>答錯 <b>${t.wrong}</b></span><span>正確率 <b>${total?Math.round(acc*100):0}%</b></span><span>用時 <b>${fmt(ms)}</b></span></div>
@@ -1259,6 +1261,7 @@ app.addEventListener('change',e=>{
 document.addEventListener('contextmenu',e=>{ if(e.target.closest&&e.target.closest('input,textarea')) return; e.preventDefault(); });
 document.addEventListener('dragstart',e=>e.preventDefault());
 app.addEventListener('input',e=>{
+  if(e.target.dataset&&e.target.dataset.me){ cfg.myname=e.target.value.slice(0,8); return; }
   const nk=e.target.dataset&&e.target.dataset.num;
   if(nk){ const [lo,hi]=STEP_LIM[nk], v=parseInt(e.target.value,10); if(v>=lo&&v<=hi){ cfg[nk]=v; const nb=$('#nbatch'); if(nb) nb.textContent=Math.ceil(cfg.cls/cfg.k); } return; }
   const i=e.target.dataset&&e.target.dataset.nm; if(i===undefined) return;
